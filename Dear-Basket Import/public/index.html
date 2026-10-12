@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dear Basket Import</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Internal Tool</p>
+        <h1>Dear Basket Grocery Import</h1>
+      </div>
+      <div class="api-pill" id="apiBaseLabel">Loading config...</div>
+    </header>
+
+    <main class="layout">
+      <section class="panel controls">
+        <h2>Workbook</h2>
+        <label class="field">
+          <span>Excel path</span>
+          <input id="excelPath" type="text" />
+        </label>
+
+        <div class="actions">
+          <button id="loadPathBtn">Load Excel</button>
+          <label class="file-btn">
+            Upload Excel
+            <input id="excelUpload" type="file" accept=".xlsx,.xls" />
+          </label>
+        </div>
+
+        <div class="summary-grid">
+          <div><strong id="productCount">0</strong><span>Products</span></div>
+          <div><strong id="variantCount">0</strong><span>Variants</span></div>
+          <div><strong id="imageCount">0</strong><span>Images</span></div>
+          <div><strong id="attributeCount">0</strong><span>Attributes</span></div>
+        </div>
+
+        <div id="errors" class="errors hidden"></div>
+      </section>
+
+      <section class="panel controls">
+        <h2>Import Queue</h2>
+        <label class="field">
+          <span>Admin user</span>
+          <input id="adminUser" type="text" value="369DA-A" />
+        </label>
+
+        <label class="checkbox">
+          <input id="includeExisting" type="checkbox" />
+          <span>Also import variants under existing products</span>
+        </label>
+
+        <div class="actions stack">
+          <button id="checkBtn">Check Existing</button>
+          <button id="researchBtn">Research Images</button>
+          <button id="reviewImagesBtn">Review Image Queue</button>
+          <button id="importBtn" class="primary">Import Selected</button>
+        </div>
+      </section>
+
+      <section class="panel full tab-shell">
+        <div class="tab-bar">
+          <button id="importTabBtn" class="tab-btn active" type="button">Import Batches</button>
+          <button id="hierarchyTabBtn" class="tab-btn" type="button">Open Hierarchy Tree</button>
+        </div>
+      </section>
+
+      <section id="importView" class="panel full">
+        <div class="section-title">
+          <h2>Products</h2>
+          <input id="searchInput" type="search" placeholder="Search product or variant..." />
+        </div>
+        <div class="batch-toolbar">
+          <div>
+            <strong id="batchTitle">Batch 0 / 0</strong>
+            <span id="batchMeta">Load an Excel workbook to begin.</span>
+          </div>
+          <div class="batch-actions">
+            <button id="prevBatchBtn" class="ghost" type="button">Previous 10</button>
+            <button id="nextBatchBtn" class="ghost" type="button">Next 10</button>
+          </div>
+        </div>
+        <div id="productList" class="product-list empty">Load an Excel workbook to begin.</div>
+      </section>
+
+      <section id="hierarchyView" class="panel full hidden">
+        <div class="section-title">
+          <div>
+            <h2>Full Hierarchy</h2>
+            <p class="muted section-subtitle">Menu -> Section -> Category -> Type</p>
+          </div>
+          <div class="tree-actions">
+            <button id="expandTreeBtn" class="ghost" type="button">Expand All</button>
+            <button id="collapseTreeBtn" class="ghost" type="button">Collapse All</button>
+            <button id="refreshHierarchyBtn" class="ghost" type="button">Refresh Hierarchy</button>
+          </div>
+        </div>
+        <div id="hierarchyTree" class="hierarchy-tree empty">Load hierarchy to view the full tree.</div>
+      </section>
+
+      <section class="panel full">
+        <h2>Import Log</h2>
+        <div id="logList" class="logs">No activity yet.</div>
+      </section>
+    </main>
+
+    <dialog id="imageDialog" class="image-dialog">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Choose Main Image</p>
+          <h2 id="dialogTitle">Variant</h2>
+          <div id="dialogMeta" class="muted"></div>
+        </div>
+        <button id="closeDialogBtn" class="ghost dialog-live">Close</button>
+      </div>
+      <div id="dialogBody" class="dialog-body">
+        <div id="dialogImages" class="image-stage"></div>
+      </div>
+      <div class="dialog-actions">
+        <button id="prevVariantBtn" class="ghost dialog-live" type="button">Previous Variant</button>
+        <button id="nextVariantBtn" class="ghost dialog-live" type="button">Next Variant</button>
+        <button id="skipVariantBtn" class="ghost dialog-live" type="button">Skip Variant</button>
+        <button id="chooseCurrentImageBtn" class="primary dialog-live" type="button">Choose & Next</button>
+      </div>
+    </dialog>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

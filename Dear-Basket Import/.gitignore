@@ -1,0 +1,7 @@
+node_modules/
+uploads/
+public/researched-images/
+public/researched-details/
+src/__pycache__/
+*.pyc
+.env

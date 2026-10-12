@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dear Basket Hierarchy Tree</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="canvas-page">
+    <header class="canvas-topbar">
+      <div>
+        <p class="eyebrow">Full Screen Canvas</p>
+        <h1>Dear Basket Hierarchy Tree</h1>
+        <p class="muted">Menu -> Section -> Category -> Type -> Product -> Variant</p>
+      </div>
+      <div class="tree-actions">
+        <span class="canvas-hint">Drag blank canvas to move. Wheel to zoom.</span>
+        <button id="refreshHierarchyBtn" class="ghost" type="button">Refresh</button>
+        <button id="expandTreeBtn" class="ghost" type="button">Expand All</button>
+        <button id="collapseTreeBtn" class="ghost" type="button">Collapse All</button>
+        <button id="zoomOutBtn" class="ghost" type="button">Zoom -</button>
+        <button id="resetCanvasBtn" class="ghost" type="button">Reset View</button>
+        <button id="zoomInBtn" class="ghost" type="button">Zoom +</button>
+        <button id="closeCanvasBtn" class="primary" type="button">Close</button>
+      </div>
+    </header>
+
+    <main id="canvasViewport" class="canvas-main">
+      <div id="hierarchyCanvas" class="hierarchy-canvas">
+        <div id="hierarchyTree" class="hierarchy-tree empty">Loading hierarchy...</div>
+      </div>
+    </main>
+
+    <script src="./hierarchy.js"></script>
+  </body>
+</html>

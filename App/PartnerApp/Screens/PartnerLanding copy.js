@@ -1,0 +1,540 @@
+// PartnerLanding.jsx
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  Switch,
+  Pressable,
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  Dimensions,
+} from 'react-native';
+import Animated, { FadeIn, FadeOut, Layout, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+// Enhanced color system with better contrast
+const COLORS = {
+  primary: {
+    50: '#f8fafc',
+    100: '#f1f5f9',
+    200: '#e2e8f0',
+    300: '#cbd5e1',
+    400: '#94a3b8',
+    500: '#64748b',
+    600: '#475569',
+    700: '#334155',
+    800: '#1e293b',
+    900: '#0f172a',
+  },
+  accent: {
+    50: '#fff7ed',
+    100: '#ffedd5',
+    200: '#fed7aa',
+    300: '#fdba74',
+    400: '#fb923c',
+    500: '#f97316',
+    600: '#ea580c',
+    700: '#c2410c',
+  },
+  success: '#10b981',
+  warning: '#f59e0b',
+  error: '#ef4444',
+};
+
+// Enhanced type styles with better visual hierarchy
+const TYPE_STYLES = {
+  'Daily Milk': {
+    bg: 'bg-blue-50',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
+    accent: '#3b82f6'
+  },
+  'Fast Grocery Delivery': {
+    bg: 'bg-amber-50',
+    text: 'text-amber-700',
+    border: 'border-amber-200',
+    accent: '#f59e0b'
+  },
+  'Food Delivery': {
+    bg: 'bg-emerald-50',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+    accent: '#10b981'
+  },
+};
+
+// Mock data remains the same
+const MOCK_ORDERS = [
+  { id: '1', title: 'Morning Milk Pack', customer: 'S. Rao', address: 'HSR Layout, BLR', time: '06:30 AM', type: 'Daily Milk' },
+  { id: '2', title: 'Veggies & Snacks', customer: 'A. Gupta', address: 'Koramangala, BLR', time: '11:10 AM', type: 'Fast Grocery Delivery' },
+  { id: '3', title: 'Paneer Tikka Wrap', customer: 'N. Iyer', address: 'BTM Layout, BLR', time: '01:00 PM', type: 'Food Delivery' },
+  { id: '4', title: 'Evening Milk Pack', customer: 'S. Rao', address: 'HSR Layout, BLR', time: '07:00 PM', type: 'Daily Milk' },
+  { id: '5', title: 'Dinner Thali', customer: 'K. Sharma', address: 'Indiranagar, BLR', time: '08:45 PM', type: 'Food Delivery' },
+];
+
+// Helper functions remain the same
+const getISTMinutes = () => {
+  const now = new Date();
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+  const ist = new Date(utcMs + 5.5 * 3600000);
+  return ist.getHours() * 60 + ist.getMinutes();
+};
+
+const inRange = (m, start, end) => m >= start && m < end;
+
+// New Status Badge Component
+const StatusBadge = ({ online, timingChosen }) => {
+  if (!online) {
+    return (
+      <View className="flex-row items-center">
+        <View className="w-2 h-2 bg-gray-400 rounded-full mr-2" />
+        <Text className="text-sm text-gray-600">Offline</Text>
+      </View>
+    );
+  }
+
+  if (!timingChosen) {
+    return (
+      <View className="flex-row items-center">
+        <View className="w-2 h-2 bg-amber-400 rounded-full mr-2" />
+        <Text className="text-sm text-amber-700">Choose Timing</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View className="flex-row items-center">
+      <View className="w-2 h-2 bg-green-400 rounded-full mr-2" />
+      <Text className="text-sm text-green-700">Active & Receiving Orders</Text>
+    </View>
+  );
+};
+
+export default function PartnerLanding4() {
+  // State declarations remain the same
+  const [online, setOnline] = useState(false);
+  const [mode, setMode] = useState(null);
+  const [partSlot, setPartSlot] = useState(null);
+  const [nowTick, setNowTick] = useState(0);
+  const [selectedFilters, setSelectedFilters] = useState(new Set());
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const allFilterOptions = useMemo(
+    () => ['Daily Milk', 'Fast Grocery Delivery', 'Food Delivery'],
+    []
+  );
+
+  const getOrderColor = (type) => {
+    switch (type) {
+      case 'Daily Milk': return { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-300' };
+      case 'Fast Grocery Delivery': return { bg: 'bg-green-100', text: 'text-green-700', border: 'border-green-300' };
+      case 'Food Delivery': return { bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-300' };
+      default: return { bg: 'bg-gray-100', text: 'text-gray-700', border: 'border-gray-300' };
+    }
+  };
+
+  const intervalRef = useRef(null);
+  const pollRef = useRef(null);
+
+  // Effects and helper functions remain the same until return statement
+  useEffect(() => {
+    intervalRef.current = setInterval(() => setNowTick((x) => x + 1), 30_000);
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  const istMin = getISTMinutes();
+  const morningActive = inRange(istMin, 7 * 60, 10 * 60);
+  const eveningActive = inRange(istMin, 16 * 60, 21 * 60);
+  const canUsePartNow = morningActive || eveningActive;
+
+  const onChoosePartMode = useCallback(() => {
+    if (!canUsePartNow) return;
+    setMode('part');
+    setPartSlot(morningActive ? 'morning' : 'evening');
+  }, [canUsePartNow, morningActive]);
+
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      setOrders(MOCK_ORDERS);
+    } catch (e) {
+      console.warn('fetchOrders error', e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const onToggleOnline = useCallback((value) => {
+    setOnline(value);
+    if (!value) {
+      setMode(null);
+      setPartSlot(null);
+    }
+  }, []);
+
+  const onManualRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchOrders();
+    setRefreshing(false);
+  }, [fetchOrders]);
+
+  const partSlotIsValidNow =
+    (partSlot === 'morning' && morningActive) || (partSlot === 'evening' && eveningActive);
+
+  const timingChosen =
+    mode === 'full' || (mode === 'part' && partSlot && partSlotIsValidNow);
+
+  useEffect(() => {
+    const shouldPoll = online && timingChosen;
+    if (shouldPoll) {
+      fetchOrders();
+      pollRef.current = setInterval(fetchOrders, 60_000);
+    }
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, [online, timingChosen, fetchOrders, nowTick]);
+
+  const filteredOrders = useMemo(() => {
+    if (selectedFilters.size === 0) return orders;
+    return orders.filter((o) => selectedFilters.has(o.type));
+  }, [orders, selectedFilters]);
+
+  const toggleFilter = (f) => {
+    setSelectedFilters((prev) => {
+      const next = new Set(prev);
+      if (next.has(f)) next.delete(f);
+      else next.add(f);
+      return next;
+    });
+  };
+
+  const showOrders = online && timingChosen;
+
+  // Enhanced TimingSelector with better visual design
+  const TimingSelector = () => (
+    <Animated.View
+      entering={FadeIn.duration(300)}
+      exiting={FadeOut.duration(200)}
+      layout={Layout.springify()}
+    >
+      <View className="mt-4">
+        <Text className="text-sm font-medium text-gray-700 mb-3">Select Availability</Text>
+
+        <View className="flex-row items-center rounded-2xl border border-gray-200 bg-white p-1 shadow-xs">
+          <Pressable
+            onPress={() => { setMode('full'); setPartSlot(null); }}
+            className={`flex-1 rounded-xl px-4 py-3 ${mode === 'full' ? 'bg-gray-900 shadow-sm' : ''}`}>
+            <Text className={`text-center font-medium ${mode === 'full' ? 'text-white' : 'text-gray-700'}`}>
+              Full Time
+            </Text>
+            <Text className={`text-center text-xs mt-1 ${mode === 'full' ? 'text-gray-300' : 'text-gray-500'}`}>
+              8 hours
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={onChoosePartMode}
+            disabled={!canUsePartNow}
+            className={`flex-1 rounded-xl px-4 py-3 ${mode === 'part' ? 'bg-gray-900 shadow-sm' : ''} ${!canUsePartNow ? 'opacity-50' : ''}`}>
+            <Text className={`text-center font-medium ${mode === 'part' ? 'text-white' : 'text-gray-700'}`}>
+              Part Time
+            </Text>
+            <Text className={`text-center text-xs mt-1 ${mode === 'part' ? 'text-gray-300' : 'text-gray-500'}`}>
+              Flexible slots
+            </Text>
+          </Pressable>
+        </View>
+
+        {mode === 'full' && (
+          <Animated.View
+            entering={FadeIn.duration(250)}
+            exiting={FadeOut.duration(150)}
+            layout={Layout.springify()}
+            className="mt-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs"
+          >
+            <View className="flex-row items-start">
+              <View className="bg-blue-50 rounded-lg p-2 mr-3">
+                <Text className="text-blue-600 text-xs font-medium">ℹ️</Text>
+              </View>
+              <View className="flex-1">
+                <Text className="text-gray-800 font-medium">
+                  Full Time Commitment
+                </Text>
+                <Text className="mt-1 text-sm text-gray-600">
+                  You're committing to <Text className="font-semibold">8 hours</Text> of availability today. The system will assign you optimal time slots.
+                </Text>
+              </View>
+            </View>
+          </Animated.View>
+        )}
+
+        {mode === 'part' && (
+          <Animated.View
+            entering={FadeIn.duration(250)}
+            exiting={FadeOut.duration(150)}
+            layout={Layout.springify()}
+            className="mt-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs"
+          >
+            <Text className="text-sm font-medium text-gray-800 mb-3">Available Time Slots (IST)</Text>
+
+            <View className="gap-3">
+              <Pressable
+                disabled={!morningActive}
+                onPress={() => setPartSlot('morning')}
+                className={`rounded-xl border-2 p-4 ${partSlot === 'morning' ? 'bg-gray-900 border-gray-900' : 'bg-white border-gray-200'} ${!morningActive ? 'opacity-60' : ''}`}
+              >
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1">
+                    <Text className={`font-medium ${partSlot === 'morning' ? 'text-white' : 'text-gray-800'}`}>
+                      Morning Slot
+                    </Text>
+                    <Text className={`text-sm mt-1 ${partSlot === 'morning' ? 'text-gray-300' : 'text-gray-600'}`}>
+                      7:00 AM - 10:00 AM
+                    </Text>
+                  </View>
+                  <View className={`px-3 py-1 rounded-full ${partSlot === 'morning' ? 'bg-gray-700' : morningActive ? 'bg-green-100' : 'bg-gray-100'}`}>
+                    <Text className={`text-xs font-medium ${partSlot === 'morning' ? 'text-white' : morningActive ? 'text-green-700' : 'text-gray-500'}`}>
+                      {morningActive ? 'Available Now' : 'Closed'}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+
+              <Pressable
+                disabled={!eveningActive}
+                onPress={() => setPartSlot('evening')}
+                className={`rounded-xl border-2 p-4 ${partSlot === 'evening' ? 'bg-gray-900 border-gray-900' : 'bg-white border-gray-200'} ${!eveningActive ? 'opacity-60' : ''}`}
+              >
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1">
+                    <Text className={`font-medium ${partSlot === 'evening' ? 'text-white' : 'text-gray-800'}`}>
+                      Evening Slot
+                    </Text>
+                    <Text className={`text-sm mt-1 ${partSlot === 'evening' ? 'text-gray-300' : 'text-gray-600'}`}>
+                      4:00 PM - 9:00 PM
+                    </Text>
+                  </View>
+                  <View className={`px-3 py-1 rounded-full ${partSlot === 'evening' ? 'bg-gray-700' : eveningActive ? 'bg-green-100' : 'bg-gray-100'}`}>
+                    <Text className={`text-xs font-medium ${partSlot === 'evening' ? 'text-white' : eveningActive ? 'text-green-700' : 'text-gray-500'}`}>
+                      {eveningActive ? 'Available Now' : 'Closed'}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+            </View>
+
+            {!canUsePartNow && (
+              <View className="mt-3 bg-amber-50 rounded-lg p-3 border border-amber-200">
+                <Text className="text-amber-700 text-sm">
+                  Part-time is only available from 7–10 AM or 4–9 PM (IST).
+                </Text>
+              </View>
+            )}
+          </Animated.View>
+        )}
+      </View>
+    </Animated.View>
+  );
+
+  // Enhanced Filters with better visual design
+  const Filters = () => (
+    <Animated.View
+      entering={FadeIn.duration(250)}
+      exiting={FadeOut.duration(150)}
+      layout={Layout.springify()}
+      className="mt-4"
+    >
+      <Text className="text-sm font-medium text-gray-700 mb-3">Filter Orders</Text>
+      <View className="flex-row flex-wrap gap-2">
+        {allFilterOptions.map((f) => {
+          const active = selectedFilters.has(f);
+          let style = TYPE_STYLES[f];
+          style =  getOrderColor(f);
+          return (
+            <Pressable
+              key={f}
+              onPress={() => toggleFilter(f)}
+              className={`rounded-full border px-4 py-2 flex-row items-center ${active ? style.bg + ' ' + style.border : 'bg-white border-gray-300'}`}
+            >
+              <View
+                className={`w-2 h-2 rounded-full mr-2 ${active ? 'bg-white' : style.text.replace('text', 'bg')}`}
+              />
+              <Text className={`text-sm font-medium ${active ? style.text : 'text-gray-700'}`}>
+                {f}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Animated.View>
+  );
+
+  // Enhanced OrderCard with better visual design
+  const OrderCard = ({ item }) => {
+    var style = TYPE_STYLES[item.type] || { bg: 'bg-gray-50', text: 'text-gray-700', border: 'border-gray-200', accent: '#6b7280' };
+    style = getOrderColor(item.type);
+    return (
+      <Animated.View
+        entering={FadeIn.duration(300)}
+        layout={Layout.springify()}
+       // className="mb-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
+         className={`bg-white rounded-xl p-4 mb-3 border-2 ${style.border} shadow-sm`}
+      >
+        <View className="flex-row items-start justify-between mb-3">
+          <View className="flex-1 pr-2">
+            <Text className="text-lg font-semibold text-gray-900">{item.title}</Text>
+            <View className="flex-row items-center mt-1">
+              <View className="w-1 h-1 bg-gray-400 rounded-full mr-2" />
+              <Text className="text-sm text-gray-500">Prefered: {item.time}</Text>
+            </View>
+          </View>
+          <View className={`rounded-full border px-3 py-1.5 ${style.bg} ${style.border}`}>
+            <Text className={`text-xs font-semibold ${style.text}`}>{item.type}</Text>
+          </View>
+        </View>
+
+        <View className="space-y-2">
+          <View className="flex-row items-center">
+            <Text className="text-gray-400 text-sm mr-2">👤</Text>
+            <Text className="text-sm text-gray-700">
+              <Text className="font-medium">{item.customer}</Text>
+            </Text>
+          </View>
+          <View className="flex-row items-center">
+            <Text className="text-gray-400 text-sm mr-2">📍</Text>
+            <Text className="text-sm text-gray-700 flex-1">{item.address}</Text>
+          </View>
+        </View>
+
+        <Pressable className="mt-4 bg-gray-900 rounded-xl py-3">
+          <Text className="text-white text-center font-medium">Accept Order</Text>
+        </Pressable>
+      </Animated.View>
+    );
+  };
+
+  return (
+    <View className="flex-1 bg-gray-50">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="pb-6"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onManualRefresh}
+            colors={['#000']}
+            tintColor="#000"
+          />
+        }
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Enhanced Header */}
+        <View className="bg-white px-6 pt-12 pb-4 border-b border-gray-200">
+          <View className="flex-row items-center justify-between mb-2">
+            <View>
+              <Text className="text-2xl font-bold text-gray-900">Partner Dashboard</Text>
+              <StatusBadge online={online} timingChosen={timingChosen} />
+            </View>
+            <Pressable
+              onPress={onManualRefresh}
+              className="bg-gray-100 rounded-xl px-4 py-2.5 active:bg-gray-200"
+            >
+              <Text className="text-gray-700 font-medium">
+                {loading ? '🔄' : '↻'} Refresh
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Enhanced Status Card */}
+        <View className="px-6 mt-6">
+          <View className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1">
+                <Text className="text-lg font-semibold text-gray-900">
+                  {online ? 'You\'re Online' : 'Go Online'}
+                </Text>
+                <Text className="mt-1 text-sm text-gray-600">
+                  {online ? 'Ready to receive orders' : 'Toggle to start receiving orders'}
+                </Text>
+              </View>
+              <Switch
+                value={online}
+                onValueChange={onToggleOnline}
+                thumbColor={online ? '#fff' : '#fff'}
+                trackColor={{ false: '#e5e7eb', true: '#111827' }}
+                ios_backgroundColor="#e5e7eb"
+              />
+            </View>
+
+            {online && <TimingSelector />}
+          </View>
+        </View>
+
+        {/* Enhanced Orders Section */}
+        <View className="px-6 mt-6">
+          <Animated.View
+            entering={FadeIn.duration(300)}
+            exiting={FadeOut.duration(200)}
+            layout={Layout.springify()}
+          >
+            <View className="flex-row items-center justify-between mb-4">
+              <Text className="text-xl font-bold text-gray-900">
+                {showOrders ? 'Available Orders' : 'Get Started'}
+              </Text>
+              {showOrders && filteredOrders.length > 0 && (
+                <Text className="text-sm text-gray-500">
+                  {filteredOrders.length} order{filteredOrders.length !== 1 ? 's' : ''}
+                </Text>
+              )}
+            </View>
+
+            {!showOrders ? (
+              <View className="rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 p-8 items-center">
+                <Text className="text-4xl mb-4">🚴</Text>
+                <Text className="text-lg font-medium text-gray-700 text-center mb-2">
+                  Ready to Start Delivering?
+                </Text>
+                <Text className="text-gray-500 text-center text-sm">
+                  Switch to <Text className="font-semibold">Online</Text> and choose your availability to see orders here.
+                </Text>
+              </View>
+            ) : (
+              <>
+                <Filters />
+                <View className="mt-4">
+                  <FlatList
+                    data={filteredOrders}
+                    keyExtractor={(it) => it.id}
+                    scrollEnabled={false}
+                    renderItem={({ item }) => <OrderCard item={item} />}
+                    ListEmptyComponent={
+                      <View className="rounded-2xl border border-gray-200 bg-white p-8 items-center">
+                        <Text className="text-3xl mb-3">🔍</Text>
+                        <Text className="text-gray-700 font-medium mb-1">No orders found</Text>
+                        <Text className="text-gray-500 text-center text-sm">
+                          Try adjusting your filters or check back later for new orders.
+                        </Text>
+                      </View>
+                    }
+                  />
+                </View>
+              </>
+            )}
+          </Animated.View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

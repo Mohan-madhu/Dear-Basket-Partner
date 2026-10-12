@@ -1,0 +1,233 @@
+import React, { useState, useRef } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Alert,
+  Keyboard
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
+import Storage from "../../../App_Utils/Services/StorageService";
+import { API } from "../../../App_Utils/Services/APIService";
+import Toaster from "../../../App_Utils/Services/ToastService";
+import { useDispatch } from "react-redux";
+import { clearCart } from "../../Redux/CartReducer";
+import { getKitchenForPartner } from "../../DearKitchen/Services/DearKitchenAPI";
+
+export default function LoginScreen({ navigation }) {
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+
+  const { setLoading } = useLoading();
+  const dispatch = useDispatch();
+  const phoneRef = useRef(null);
+  const passwordRef = useRef(null);
+
+  const handlePhoneChange = (text) => {
+    // Remove non-numeric characters
+    const numericText = text.replace(/[^0-9]/g, '');
+    // Limit to 10 digits
+    if (numericText.length <= 10) {
+      setPhone(numericText);
+    }
+  };
+
+  const handleLogin = async () => {
+    try {
+      Keyboard.dismiss();
+      setLoading(true, "Checking the Credentials");
+
+      if (!phone || !password) {
+        Alert.alert("Error", "Please enter phone number and password");
+        setLoading(false);
+        if (!phone) {
+          setTimeout(() => phoneRef.current?.focus(), 0);
+        } else {
+          setTimeout(() => passwordRef.current?.focus(), 0);
+        }
+        return;
+      }
+
+      // Validate phone number length
+      if (phone.length !== 10) {
+        Alert.alert("Error", "Please enter a valid 10-digit phone number");
+        setLoading(false);
+        setTimeout(() => phoneRef.current?.focus(), 0);
+        return;
+      }
+
+      console.log("Logging in with:", phone, password);
+      const payload = {
+        username: phone,
+        password: password,
+      };
+
+      console.log(payload);
+
+      var res = await API.POST("Login", payload);
+      console.log(res);
+
+      if (res.Message.toLowerCase() === "login successful") {
+        dispatch(clearCart());
+        await Storage.storeData("USER", res.Response[0].name);
+        await Storage.storeData("USERID", res.Response[0].transid);
+        await Storage.storeData("ROLE", res.Response[0].usertype);
+        await Storage.storeData("DATA", res.Response[0]);
+
+
+        // navigation.replace("Main");
+
+        switch (res.Response[0].usertype.toUpperCase()) {
+          case "ADMIN":
+            await Storage.removeData("DEARKITCHEN_PARTNER");
+            await Storage.removeData("DEARKITCHEN_KITCHEN");
+            Toaster.successtop(res.Message);
+            navigation.replace("PartnerLanding4");
+            break;
+          case "PARTNER":
+            await Storage.removeData("DEARKITCHEN_PARTNER");
+            await Storage.removeData("DEARKITCHEN_KITCHEN");
+            Toaster.successtop(res.Message);
+            navigation.replace("PartnerLanding4");
+            break;
+          case "KITCHENPARTNER": {
+            const kitchen = await getKitchenForPartner(res.Response[0].transid);
+            if (!kitchen) {
+              Alert.alert("No Kitchen Found", "No kitchen is mapped to this kitchen partner account.");
+              break;
+            }
+            await Storage.storeData("DEARKITCHEN_PARTNER", res.Response[0]);
+            await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
+            Toaster.successtop(res.Message);
+            navigation.replace("DearKitchen");
+            break;
+          }
+          default:
+            Alert.alert("Info", "Unrecognized role, please login again.");
+            break;  
+        }
+      } else {
+        Toaster.errortop(res.Message);
+        setTimeout(() => passwordRef.current?.focus(), 0);
+      }
+    } catch (err) {
+      setLoading(false);
+      console.log(err);
+      Alert.alert("Error", err);
+      setTimeout(() => phoneRef.current?.focus(), 0);
+    } finally {
+      setLoading(false);
+    }
+
+    setLoading(false);
+  };
+
+  return (
+    <View className="flex-1 bg-gray-100 justify-center px-6">
+      <Text className="text-3xl font-bold text-gray-800 text-center mb-2">
+        Welcome Back Partner!
+      </Text>
+      <Text className="text-sm text-gray-500 text-center mb-6">
+        Login to continue
+      </Text>
+
+      {/* Phone Input */}
+      <View className="flex-row items-center bg-gray-200 p-3 rounded-xl mb-4">
+        <Ionicons name="call-outline" size={20} color="#6B7280" />
+        <TextInput
+          ref={phoneRef}
+          placeholder="Phone Number"
+          placeholderTextColor="#6B7280"
+          keyboardType="phone-pad"
+          className="ml-3 flex-1 text-black"
+          value={phone}
+          onChangeText={handlePhoneChange}
+          maxLength={10}
+          returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+        />
+        {phone.length > 0 && (
+          <Text className="text-gray-500 text-sm">
+            {phone.length}/10
+          </Text>
+        )}
+      </View>
+
+      {/* Password Input */}
+      <View className="flex-row items-center bg-gray-200 p-3 rounded-xl mb-2">
+        <Ionicons name="lock-closed-outline" size={20} color="#6B7280" />
+        <TextInput
+          ref={passwordRef}
+          placeholder="Password"
+          placeholderTextColor="#6B7280"
+          secureTextEntry={!showPassword}
+          className="ml-3 flex-1 text-black"
+          value={password}
+          onChangeText={setPassword}
+          returnKeyType="done"
+          onSubmitEditing={handleLogin}
+        />
+        <TouchableOpacity
+          onPress={() => setShowPassword((current) => !current)}
+          className="pl-3 py-1"
+          activeOpacity={0.75}
+        >
+          <Ionicons
+            name={showPassword ? "eye-off-outline" : "eye-outline"}
+            size={21}
+            color="#6B7280"
+          />
+        </TouchableOpacity>
+      </View>
+
+      {/* Forgot Password */}
+      <TouchableOpacity
+        onPress={() => navigation.navigate("ForgotPassword", { source: "Partner" })}
+        className="mb-6"
+      >
+        <Text className="text-blue-500 text-right">
+          Forgot Password?
+        </Text>
+      </TouchableOpacity>
+
+      {/* Login Button */}
+      <TouchableOpacity
+        onPress={handleLogin}
+        className="bg-blue-600 py-4 rounded-xl shadow shadow-black/10 elevation-4"
+      >
+        <Text className="text-white text-center text-lg font-bold">
+          Login
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => navigation.navigate("PartnerApplication")}
+        className="mt-5 border border-blue-300 bg-blue-50 py-4 rounded-xl flex-row items-center justify-center"
+        activeOpacity={0.85}
+      >
+        <Ionicons name="person-add-outline" size={20} color="#1d4ed8" />
+        <Text className="text-blue-700 text-center text-base font-bold ml-2">
+          Apply as Delivery Partner
+        </Text>
+      </TouchableOpacity>
+
+      <View className="mt-5 items-center">
+        <Text className="text-xs text-gray-400 mb-3">Kitchen partner account?</Text>
+        <TouchableOpacity
+          onPress={() => navigation.navigate("DearKitchen")}
+          className="w-full border border-orange-300 bg-orange-50 py-4 rounded-xl flex-row items-center justify-center"
+        >
+          <Ionicons name="restaurant-outline" size={20} color="#c2410c" />
+          <Text className="text-orange-700 text-center text-base font-bold ml-2">
+            Switch to Dear Kitchen
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+
+    </View>
+  );
+}
