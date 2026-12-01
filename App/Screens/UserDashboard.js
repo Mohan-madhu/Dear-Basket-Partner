@@ -71,6 +71,7 @@ export default function UserDashboard({ navigation }) {
           await Storage.removeData("USER");
           await Storage.removeData("ROLE");
           await Storage.removeData("DATA");
+          await Storage.removeData("ACCESS_TOKEN");
           resetToLogin(navigation);
         }}
         style={{ marginTop: 32 }}

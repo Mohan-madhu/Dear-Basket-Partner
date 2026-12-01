@@ -95,6 +95,7 @@ export const DearKitchenProvider = ({ children }) => {
       Storage.removeData("USERID"),
       Storage.removeData("ROLE"),
       Storage.removeData("DATA"),
+      Storage.removeData("ACCESS_TOKEN"),
       Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
     ]);
   }, []);

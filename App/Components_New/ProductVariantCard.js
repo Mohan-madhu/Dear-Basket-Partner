@@ -85,7 +85,7 @@ const ProductVariantCard = ({ variant, isActive, handleEditVariant }) => {
       <View className="relative mb-3">
         <Image
           cachePolicy="memory-disk"
-          source={{ uri: "https://dev.dine360.ca/backend/" + variant.images[0]?.slice(2) }}
+          source={{ uri: "https://git-pipeline.metatronhost.in/node/" + variant.images[0]?.slice(2) }}
           style={{
             width: "100%",
             height: 128,

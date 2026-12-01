@@ -405,13 +405,10 @@ export default function LoginScreen({ navigation }) {
       }
 
       // In a real application, you would authenticate against a backend
-      console.log("Logging in with:", phone, password);
       const payload = {
         username: phone,
         password: password,
       };
-
-      console.log(payload);
 
       var res = await API.POST("Login", payload);
       console.log(res);

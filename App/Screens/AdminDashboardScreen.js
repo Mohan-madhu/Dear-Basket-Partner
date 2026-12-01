@@ -299,6 +299,7 @@ const Header = () => (
             await Storage.removeData('USER');
             await Storage.removeData('ROLE');
             await Storage.removeData('DATA');
+            await Storage.removeData('ACCESS_TOKEN');
             navigation.reset?.({
               index: 0,
               routes: [{ name: 'Login' }],

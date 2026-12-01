@@ -96,7 +96,7 @@ const normalizeOrderItem = (item, index) => {
 const getImageUrl = (value) => {
   if (!value || typeof value !== "string") return null;
   if (/^(https?:|file:)/i.test(value)) return value;
-  return `https://dev.dine360.ca/backend/${value.replace(/^\/+/, "").replace("~/", "")}`;
+  return `https://git-pipeline.metatronhost.in/node/${value.replace(/^\/+/, "").replace("~/", "")}`;
 };
 
 const KITCHEN_TIMELINE = [

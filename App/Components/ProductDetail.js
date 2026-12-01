@@ -200,7 +200,7 @@ export default function ProductDetail({
     if (!imageUri) return null;
     if (imageUri.startsWith("file://")) return imageUri;
     if (imageUri.startsWith("http")) return imageUri;
-    return "https://dev.dine360.ca/backend/" + imageUri.replace(/^\/+/, "").slice(2);
+    return "https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2);
   };
 
   const Get = async (id) => {
@@ -300,7 +300,7 @@ export default function ProductDetail({
       if (!relatedImageUri) return null;
       if (relatedImageUri.startsWith("file://")) return relatedImageUri;
       if (relatedImageUri.startsWith("http")) return relatedImageUri;
-      return "https://dev.dine360.ca/backend/" + relatedImageUri.replace(/^\/+/, "").slice(2);
+      return "https://git-pipeline.metatronhost.in/node/" + relatedImageUri.replace(/^\/+/, "").slice(2);
     };
 
     const relatedMrp = calcMrp(item.price, item.discount);

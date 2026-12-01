@@ -1241,7 +1241,7 @@ export default function PartnerLanding() {
 
 
       return (
-        "https://dev.dine360.ca/backend/" +
+        "https://git-pipeline.metatronhost.in/node/" +
         imagePath.replace(/^\/+/, "").replace("~/", "")
       );
     };

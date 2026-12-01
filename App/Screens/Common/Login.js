@@ -4,13 +4,12 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Alert,
   Keyboard
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
 import Storage from "../../../App_Utils/Services/StorageService";
-import { API } from "../../../App_Utils/Services/APIService";
+import { API, getUserFacingErrorMessage } from "../../../App_Utils/Services/APIService";
 import Toaster from "../../../App_Utils/Services/ToastService";
 import { useDispatch } from "react-redux";
 import { clearCart } from "../../Redux/CartReducer";
@@ -40,7 +39,7 @@ export default function LoginScreen({ navigation }) {
             navigation.replace("PartnerLanding4");
             break;
           default:
-            Alert.alert("Info", "Unrecognized role, please login again.");
+            Toaster.errortop("Unrecognized role, please login again.");
             break;
         }
       }
@@ -69,7 +68,7 @@ export default function LoginScreen({ navigation }) {
       setLoading(true, "Checking the Credentials");
 
       if (!phone || !password) {
-        Alert.alert("Error", "Please enter phone number and password");
+        Toaster.errortop("Please enter phone number and password");
         setLoading(false);
         if (!phone) {
           setTimeout(() => phoneRef.current?.focus(), 0);
@@ -81,23 +80,18 @@ export default function LoginScreen({ navigation }) {
 
       // Validate phone number length
       if (phone.length !== 10) {
-        Alert.alert("Error", "Please enter a valid 10-digit phone number");
+        Toaster.errortop("Please enter a valid 10-digit phone number");
         setLoading(false);
         setTimeout(() => phoneRef.current?.focus(), 0);
         return;
       }
 
-      console.log("Logging in with:", phone, password);
       const payload = {
         username: phone,
         password: password,
       };
 
-      console.log(payload);
-
       var res = await API.POST("Login", payload);
-      console.log(res);
-
       if (res.Message.toLowerCase() === "login successful") {
         dispatch(clearCart());
         await Storage.storeData("USER", res.Response[0].name);
@@ -118,7 +112,7 @@ export default function LoginScreen({ navigation }) {
             navigation.replace("PartnerLanding4");
             break;
           default:
-            Alert.alert("Info", "Unrecognized role, please login again.");
+            Toaster.errortop("Unrecognized role, please login again.");
             break;  
         }
       } else {
@@ -128,7 +122,7 @@ export default function LoginScreen({ navigation }) {
     } catch (err) {
       setLoading(false);
       console.log(err);
-      Alert.alert("Error", err);
+      Toaster.errortop(getUserFacingErrorMessage(err, "Login failed. Please try again."));
       setTimeout(() => phoneRef.current?.focus(), 0);
     } finally {
       setLoading(false);

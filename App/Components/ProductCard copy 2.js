@@ -107,7 +107,7 @@ const ProductCard = ({ product, setrefresh }) => {
     if (!product?.imageurl) return null;
     if (product?.imageurl.startsWith("file://")) return product?.imageurl;
     if (product?.imageurl.startsWith("http")) return product?.imageurl;
-    return "https://dev.dine360.ca/backend/" + product?.imageurl.replace(/^\/+/, "").slice(2);
+    return "https://git-pipeline.metatronhost.in/node/" + product?.imageurl.replace(/^\/+/, "").slice(2);
   };
 
   const renderStars = (rating = 4) => {

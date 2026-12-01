@@ -4,13 +4,12 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  Alert,
   Keyboard
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
 import Storage from "../../../App_Utils/Services/StorageService";
-import { API } from "../../../App_Utils/Services/APIService";
+import { API, getUserFacingErrorMessage } from "../../../App_Utils/Services/APIService";
 import Toaster from "../../../App_Utils/Services/ToastService";
 import { useDispatch } from "react-redux";
 import { clearCart } from "../../Redux/CartReducer";
@@ -41,7 +40,7 @@ export default function LoginScreen({ navigation }) {
       setLoading(true, "Checking the Credentials");
 
       if (!phone || !password) {
-        Alert.alert("Error", "Please enter phone number and password");
+        Toaster.errortop("Please enter phone number and password");
         setLoading(false);
         if (!phone) {
           setTimeout(() => phoneRef.current?.focus(), 0);
@@ -53,25 +52,24 @@ export default function LoginScreen({ navigation }) {
 
       // Validate phone number length
       if (phone.length !== 10) {
-        Alert.alert("Error", "Please enter a valid 10-digit phone number");
+        Toaster.errortop("Please enter a valid 10-digit phone number");
         setLoading(false);
         setTimeout(() => phoneRef.current?.focus(), 0);
         return;
       }
 
-      console.log("Logging in with:", phone, password);
       const payload = {
         username: phone,
         password: password,
       };
 
-      console.log(payload);
-
       var res = await API.POST("Login", payload);
-      console.log(res);
-
       if (res.Message.toLowerCase() === "login successful") {
+        if (!res.accessToken || !res.Response?.[0]) {
+          throw new Error("Login response did not include a secure access token.");
+        }
         dispatch(clearCart());
+        await Storage.storeData("ACCESS_TOKEN", res.accessToken);
         await Storage.storeData("USER", res.Response[0].name);
         await Storage.storeData("USERID", res.Response[0].transid);
         await Storage.storeData("ROLE", res.Response[0].usertype);
@@ -96,7 +94,15 @@ export default function LoginScreen({ navigation }) {
           case "KITCHENPARTNER": {
             const kitchen = await getKitchenForPartner(res.Response[0].transid);
             if (!kitchen) {
-              Alert.alert("No Kitchen Found", "No kitchen is mapped to this kitchen partner account.");
+              await Promise.all([
+                Storage.removeData("USER"),
+                Storage.removeData("USERID"),
+                Storage.removeData("ROLE"),
+                Storage.removeData("DATA"),
+                Storage.removeData("ACCESS_TOKEN"),
+              ]);
+              Toaster.errortop("No kitchen is mapped to this kitchen partner account.");
+              navigation.replace("Login");
               break;
             }
             await Storage.storeData("DEARKITCHEN_PARTNER", res.Response[0]);
@@ -106,7 +112,15 @@ export default function LoginScreen({ navigation }) {
             break;
           }
           default:
-            Alert.alert("Info", "Unrecognized role, please login again.");
+            await Promise.all([
+              Storage.removeData("USER"),
+              Storage.removeData("USERID"),
+              Storage.removeData("ROLE"),
+              Storage.removeData("DATA"),
+              Storage.removeData("ACCESS_TOKEN"),
+            ]);
+            Toaster.errortop("Unrecognized role, please login again.");
+            navigation.replace("Login");
             break;  
         }
       } else {
@@ -116,7 +130,7 @@ export default function LoginScreen({ navigation }) {
     } catch (err) {
       setLoading(false);
       console.log(err);
-      Alert.alert("Error", err);
+      Toaster.errortop(getUserFacingErrorMessage(err, "Login failed. Please try again."));
       setTimeout(() => phoneRef.current?.focus(), 0);
     } finally {
       setLoading(false);

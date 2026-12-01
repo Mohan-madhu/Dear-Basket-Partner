@@ -46,7 +46,7 @@ const createImportClient = ({ apiBaseUrl, backendBaseUrl }) => {
       contentType: contentType || "image/jpeg",
     });
 
-    const response = await axios.post(`${backendBaseUrl}/API/DearBasket/FileUpload`, form, {
+    const response = await axios.post(`${backendBaseUrl}/API/DEARBASKET/FileUpload`, form, {
       timeout: 120000,
       headers: {
         ...form.getHeaders(),

@@ -35,15 +35,23 @@ const HotelRegistration1 = () => {
   };
 
   const handleImagePick = () => {
-    // TODO: Implement image picker
-    console.log('TODO: Open image picker');
-    Alert.alert('Image Picker', 'TODO: Implement image picker functionality');
+    Alert.alert('Image upload unavailable', 'Hotel registration cannot be submitted until an image is selected.');
   };
 
   const handleSubmit = () => {
-    // TODO: Validate and submit form
-    console.log('TODO: Submit registration', formData);
-    Alert.alert('Success', 'Hotel registration submitted successfully!');
+    if (!formData.hotelName.trim() || !formData.ownerName.trim() || !formData.address.trim()) {
+      Alert.alert('Missing details', 'Hotel name, owner name, and address are required.');
+      return;
+    }
+    if (!/^\d{10}$/.test(formData.mobileNumber.trim())) {
+      Alert.alert('Invalid mobile number', 'Enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (!formData.hotelImage) {
+      Alert.alert('Image required', 'Please select a hotel image before submitting.');
+      return;
+    }
+    Alert.alert('Unavailable', 'Hotel registration is not yet connected to the registration service. No data was submitted.');
   };
 
   const handleCancel = () => {

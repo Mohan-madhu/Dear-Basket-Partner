@@ -333,7 +333,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
             <Image
               source={{
                 uri:
-                  "https://dev.dine360.ca/backend/" +
+                  "https://git-pipeline.metatronhost.in/node/" +
                   products[0].image.slice(2),
               }}
               className="w-[100px] h-[100px] rounded"
@@ -401,7 +401,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
                 <Image
                   source={{
                     uri:
-                      "https://dev.dine360.ca/backend/" +
+                      "https://git-pipeline.metatronhost.in/node/" +
                       products[0].image.slice(2),
                   }}
                   className="w-[100px] h-[100px] rounded"

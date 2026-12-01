@@ -1015,7 +1015,9 @@ export default function PartnerLanding() {
       try {
         const role = await Storage.getData("ROLE");
         const user = await Storage.getData("USER");
-        setROLE("ADMIN");
+        // Preserve the role issued by the backend. Never elevate a partner
+        // locally; ROLE gates admin-only order and delivery actions below.
+        setROLE(String(role || "").trim().toUpperCase());
         console.log("User role:", role);
         setUSER(user || 'PARTNER USER NOT FOUND');;
       } catch (error) {
@@ -1236,8 +1238,10 @@ export default function PartnerLanding() {
           text: "Logout",
           onPress: async () => {
             await Storage.removeData("USER");
+            await Storage.removeData("USERID");
             await Storage.removeData("ROLE");
             await Storage.removeData("DATA");
+            await Storage.removeData("ACCESS_TOKEN");
             resetToLogin(navigation);
           },
           style: "destructive"
@@ -1798,7 +1802,7 @@ export default function PartnerLanding() {
 
 
       return (
-        "https://dev.dine360.ca/backend/" +
+        "https://git-pipeline.metatronhost.in/node/" +
         imagePath.replace(/^\/+/, "").replace("~/", "")
       );
     };

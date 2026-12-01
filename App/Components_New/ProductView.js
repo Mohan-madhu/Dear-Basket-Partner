@@ -465,7 +465,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                             >
                                 <Image
                                     cachePolicy="memory-disk"
-                                    source={{ uri: "https://dev.dine360.ca/backend/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
+                                    source={{ uri: "https://git-pipeline.metatronhost.in/node/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
 
                                     style={{ width: "100%", aspectRatio: 1 }}
                                     contentFit='contain'
@@ -517,7 +517,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                     <Image
                                         cachePolicy="memory-disk"
 
-                                        source={{ uri: "https://dev.dine360.ca/backend/" + img?.slice(2) }}
+                                        source={{ uri: "https://git-pipeline.metatronhost.in/node/" + img?.slice(2) }}
 
 
 
@@ -551,7 +551,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                         >
                                             <Image
                                                 cachePolicy="memory-disk"
-                                                source={{ uri: "https://dev.dine360.ca/backend/" + img?.slice(2) }}
+                                                source={{ uri: "https://git-pipeline.metatronhost.in/node/" + img?.slice(2) }}
                                                 style={{ width: "100%", height: "100%" }}
                                                 contentFit="cover"
                                             />
@@ -614,12 +614,12 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
 
                             <View className="flex-row items-center mb-3">
                                 <Text className="text-xl font-bold text-gray-900 mr-2">
-                                    ${selectedVariant?.sellingprice.toFixed(2)}
+                                    Rs. {Number(selectedVariant?.sellingprice || 0).toFixed(2)}
                                 </Text>
                                 {selectedVariant?.discountpercentage > 0 && (
                                     <>
                                         <Text className="text-sm text-gray-500 line-through mr-2">
-                                            ${selectedVariant?.baseprice.toFixed(2)}
+                                            Rs. {Number(selectedVariant?.baseprice || 0).toFixed(2)}
                                         </Text>
                                         <Text className="text-sm text-green-600">
                                             {selectedVariant?.discountpercentage}% OFF
@@ -634,7 +634,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                 <Text className="text-lg font-bold text-gray-800 mb-3">About this item</Text>
                                 <View className="flex-row justify-between mb-2">
                                     <Text className="text-gray-600">Price:</Text>
-                                    <Text className="font-bold">${selectedVariant?.sellingprice.toFixed(2)}</Text>
+                                    <Text className="font-bold">Rs. {Number(selectedVariant?.sellingprice || 0).toFixed(2)}</Text>
                                 </View>
                                 <View className="flex-row justify-between mb-2">
                                     <Text className="text-gray-600">SKU:</Text>
@@ -706,10 +706,10 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                 {/* ADD TO CART SECTION - Place this right after the stock info */}
                                 <View className="flex-row items-center justify-between mt-4 mb-4 p-3 bg-gray-50 rounded-lg">
                                     <View className="flex-row items-center">
-                                        <Text className="text-lg font-semibold text-gray-900 mr-3">${selectedVariant?.sellingprice.toFixed(2) * (cartItem?.orderquantity || 0)}</Text>
+                                        <Text className="text-lg font-semibold text-gray-900 mr-3">Rs. {(Number(selectedVariant?.sellingprice || 0) * (cartItem?.orderquantity || 0)).toFixed(2)}</Text>
                                         {selectedVariant?.discountpercentage > 0 && (
                                             <Text className="text-sm text-gray-500 line-through">
-                                                ${selectedVariant?.baseprice.toFixed(2) * (cartItem?.orderquantity || 0)}
+                                                Rs. {(Number(selectedVariant?.baseprice || 0) * (cartItem?.orderquantity || 0)).toFixed(2)}
                                             </Text>
                                         )}
                                     </View>
@@ -858,7 +858,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                             <Text className="text-white text-2xl">×</Text>
                         </TouchableOpacity>
                         <ZoomableImage
-                            source={{ uri: "https://dev.dine360.ca/backend/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
+                            source={{ uri: "https://git-pipeline.metatronhost.in/node/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
                             style={{ width: width - 40, height: width - 40 }}
                         />
                         <Text className="text-white mt-2">
@@ -908,7 +908,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                     {imageUri ? (
                                         <Image
                                             cachePolicy="memory-disk"
-                                            source={{ uri: "https://dev.dine360.ca/backend/" + imageUri?.slice(2) }}
+                                            source={{ uri: "https://git-pipeline.metatronhost.in/node/" + imageUri?.slice(2) }}
 
 
                                             style={{

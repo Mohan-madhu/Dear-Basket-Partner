@@ -191,7 +191,7 @@ const ProductView = ({ product, variants }) => {
                         >
                             <Image
                                 cachePolicy="memory-disk"
-                                source={{ uri: "https://dev.dine360.ca/backend/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
+                                source={{ uri: "https://git-pipeline.metatronhost.in/node/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
 
                                 style={{ width: "100%", aspectRatio: 1 }}
                                 contentFit='contain'
@@ -243,7 +243,7 @@ const ProductView = ({ product, variants }) => {
                                     <Image
                                         cachePolicy="memory-disk"
 
-                                        source={{ uri: "https://dev.dine360.ca/backend/" + img?.slice(2) }}
+                                        source={{ uri: "https://git-pipeline.metatronhost.in/node/" + img?.slice(2) }}
 
 
 
@@ -273,7 +273,7 @@ const ProductView = ({ product, variants }) => {
                                     >
                                         <Image
                                             cachePolicy="memory-disk"
-                                            source={{ uri: "https://dev.dine360.ca/backend/" + img?.slice(2) }}
+                                            source={{ uri: "https://git-pipeline.metatronhost.in/node/" + img?.slice(2) }}
                                             style={{ width: "100%", height: "100%" }}
                                             contentFit="cover"
                                         />
@@ -499,7 +499,7 @@ const ProductView = ({ product, variants }) => {
                         {imageUri ? (
                             <Image
                                 cachePolicy="memory-disk"
-                                source={{ uri: "https://dev.dine360.ca/backend/" + imageUri?.slice(2) }}
+                                source={{ uri: "https://git-pipeline.metatronhost.in/node/" + imageUri?.slice(2) }}
 
 
                                 style={{

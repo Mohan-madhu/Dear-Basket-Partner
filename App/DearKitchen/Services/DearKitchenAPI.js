@@ -1,7 +1,21 @@
-const DEAR_KITCHEN_BASE_URL = "https://dev.dine360.ca/backend/API/DearBasket/DearKitchen";
-const DEAR_BASKET_BASE_URL = "https://dev.dine360.ca/backend/API/DearBasket";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+  API_BASE_URL as DEAR_BASKET_BASE_URL,
+  DEAR_KITCHEN_BASE_URL,
+} from "../../../App_Utils/Services/apiConfig";
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
+const AUTH_TOKEN_KEY = "ACCESS_TOKEN";
+
+const readAccessToken = async () => {
+  const raw = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return raw;
+  }
+};
 
 const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_MS) => {
   const timeoutPromise = new Promise((_, reject) =>
@@ -12,6 +26,9 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
   const data = await response.json();
 
   if (!response.ok) {
+    if (response.status === 401) {
+      await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+    }
     throw new Error(data?.Message || data?.message || data?.error || "API Error");
   }
 
@@ -19,10 +36,12 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
 };
 
 const request = async (baseUrl, endpoint, method = "GET", body = null) => {
+  const token = await readAccessToken();
   const options = {
     method,
     headers: {
       Accept: "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   };
 
@@ -61,5 +80,5 @@ export const getKitchenImageUrl = (imagePath) => {
  
   if (!imagePath || imagePath === "No Image Uploaded") return null;
   if (/^https?:\/\//i.test(imagePath)) return imagePath;
-  return `https://dev.dine360.ca/backend/${String(imagePath).replace(/^\/+/, "").replace("~/", "")}`;
+  return `https://git-pipeline.metatronhost.in/node/${String(imagePath).replace(/^\/+/, "").replace("~/", "")}`;
 };

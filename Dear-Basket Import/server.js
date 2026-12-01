@@ -133,8 +133,8 @@ const suggestHierarchyForWorkbook = (workbook, typeOptions) => {
 
 const getClient = () =>
   createImportClient({
-    apiBaseUrl: process.env.DEAR_BASKET_API_URL || "https://dev.dine360.ca/backend/API/DearBasket",
-    backendBaseUrl: process.env.DEAR_BASKET_BASE_URL || "https://dev.dine360.ca/backend",
+    apiBaseUrl: process.env.DEAR_BASKET_API_URL || "https://git-pipeline.metatronhost.in/node/API/DEARBASKET",
+    backendBaseUrl: process.env.DEAR_BASKET_BASE_URL || "https://git-pipeline.metatronhost.in/node",
   });
 
 app.get("/api/config", (req, res) => {
@@ -144,7 +144,7 @@ app.get("/api/config", (req, res) => {
       process.env.DEFAULT_EXCEL_PATH ||
       "D:\\part\\DearBasket_Grocery_Single_Sheet_Product_Import_Template - Copy.xlsx",
     defaultAdminUser: process.env.DEFAULT_ADMIN_USER || "369DA-A",
-    apiBaseUrl: process.env.DEAR_BASKET_API_URL || "https://dev.dine360.ca/backend/API/DearBasket",
+    apiBaseUrl: process.env.DEAR_BASKET_API_URL || "https://git-pipeline.metatronhost.in/node/API/DEARBASKET",
   });
 });
 

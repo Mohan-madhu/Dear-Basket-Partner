@@ -69,16 +69,17 @@ export default function Splash() {
   const CheckAlreadyLoggedIn = async () => {
     console.log("Checking logged status");
     try {
-      const [user, role, data, storedKitchenPartner, storedKitchen] = await Promise.all([
+      const [user, role, data, accessToken, storedKitchenPartner, storedKitchen] = await Promise.all([
         Storage.getData("USER"),
         Storage.getData("ROLE"),
         Storage.getData("DATA"),
+        Storage.getData("ACCESS_TOKEN"),
         Storage.getData("DEARKITCHEN_PARTNER"),
         Storage.getData("DEARKITCHEN_KITCHEN"),
       ]);
       console.log(`Found ROLE=${role}, userdata=${!!user}`);
 
-      if (!role && storedKitchenPartner?.transid) {
+      if (!role && accessToken && storedKitchenPartner?.transid) {
         if (!storedKitchen) {
           const kitchen = await getKitchenForPartner(storedKitchenPartner.transid);
           if (kitchen) {
@@ -93,7 +94,7 @@ export default function Splash() {
         return;
       }
 
-      if (role && (user || data)) {
+      if (role && accessToken && (user || data)) {
         switch (role.toUpperCase()) {
           case "ADMIN":
             navigation.replace("PartnerLanding4");
@@ -117,10 +118,18 @@ export default function Splash() {
             navigation.replace("DearKitchen");
             break;
           }
-          case "USER":
-            navigation.replace("Login");
-            Alert.alert("Info", "Unrecognized role, please login again.");
-            break;
+            case "USER":
+            case "DELIVERYPARTNER":
+              navigation.replace("Login");
+              await Promise.all([
+                Storage.removeData("USER"),
+                Storage.removeData("USERID"),
+                Storage.removeData("ROLE"),
+                Storage.removeData("DATA"),
+                Storage.removeData("ACCESS_TOKEN"),
+              ]);
+              Alert.alert("Info", "Unrecognized role, please login again.");
+              break;
           // case "ACCOUNTS":
           //   navigation.replace("AccountsDashboard");
           //   break;
@@ -146,6 +155,14 @@ export default function Splash() {
     } catch (err) {
       Toaster.errortop("Failed to check login status");
       console.log(`CheckLoggedStatus error: ${err.message}`);
+      await Promise.all([
+        Storage.removeData("USER"),
+        Storage.removeData("USERID"),
+        Storage.removeData("ROLE"),
+        Storage.removeData("DATA"),
+        Storage.removeData("ACCESS_TOKEN"),
+      ]);
+      navigation.replace("Login");
     }
   };
 

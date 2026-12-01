@@ -1,46 +1,105 @@
-var BASE_URL = "https://dev.dine360.ca/backend/API/DearBasket";
-BASE_URL = "https://dev.dine360.ca/backend/API/DearBasket";
-BASE_URL = "https://dev.dine360.ca/backend/API/DearBasket";
-//BASE_URL = "http://192.168.73.97/API/DearBasket";
-//BASE_URL = "http://192.168.1.4rrrr/API/DearBasket";
-// BASE_URL = "https://dev.dine360.ca/backend/API/DearBasket"
-// API/ConstructionDelivery";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { API_BASE_URL as BASE_URL } from "./apiConfig";
 
-const headers = {
+const BASE_HEADERS = {
   Accept: "application/json",
+};
+const AUTH_TOKEN_KEY = "ACCESS_TOKEN";
+
+const readAccessToken = async () => {
+  const raw = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (_) {
+    return raw;
+  }
+};
+
+const buildHeaders = async () => {
+  const token = await readAccessToken();
+  return {
+    ...BASE_HEADERS,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};
+
+export const getUserFacingErrorMessage = (
+  error,
+  fallback = "Unable to complete the request. Please try again."
+) => {
+  const rawMessage = String(
+    typeof error === "string" ? error : error?.message || ""
+  ).trim();
+
+  if (!rawMessage) return fallback;
+
+  if (
+    /server returned non-json response/i.test(rawMessage) ||
+    /api error \(\d+\) for\s+(get|post|put|delete|patch)/i.test(rawMessage) ||
+    /<!doctype html|<html|cannot\s+(get|post|put|delete|patch)\s+\//i.test(rawMessage) ||
+    /\b(get|post|put|delete|patch)\s+\/(?:backend\/)?api\//i.test(rawMessage)
+  ) {
+    return fallback;
+  }
+
+  const withoutApiPrefix = rawMessage.replace(
+    /^(?:dearkitchen\s+)?api\s+(?:get|post|put|delete|patch)\s+https?:\/\/\S+\s+failed:\s*/i,
+    ""
+  );
+  const withoutUrls = withoutApiPrefix
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\/(?:backend\/)?api\/\S+/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  return withoutUrls || fallback;
 };
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
 const FILE_UPLOAD_TIMEOUT_MS = 60000;
 
 const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_MS) => {
-  const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error(`Request timed out after ${timeout / 1000}s`)), timeout)
-  );
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const requestOptions = controller ? { ...options, signal: controller.signal } : options;
+  let timer;
 
   try {
-    //console.log(url,options)
-    const response = await Promise.race([fetch(url, options), timeoutPromise]);
-    const data = await response.json();
+    timer = setTimeout(() => controller?.abort(), timeout);
+    const response = await fetch(url, requestOptions);
+    const raw = await response.text();
+    let data = null;
+    try {
+      data = raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      throw new Error(response.ok ? "Server returned an invalid response." : `API request failed (${response.status}).`);
+    }
 
     if (!response.ok) {
-      console.log(data);
-      throw new Error(data.Message || data.message || data.error || "API Error");
+      if (response.status === 401) {
+        await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+      }
+      throw new Error(data?.Message || data?.message || data?.error || `API request failed (${response.status}).`);
     }
 
     return data;
   } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new Error(`Request timed out after ${timeout / 1000}s`);
+    }
     console.error("API Error:", error);
     throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 };
 
 const apiRequest = async (endpoint, method = "GET", body = null) => {
-  const options = { method, headers };
+  const options = { method, headers: await buildHeaders() };
   // console.log("API Request:", endpoint, method, body);
   if (body) {
     options.body = JSON.stringify(body);
-    options.headers["Content-Type"] = "application/json";
+    options.headers = { ...options.headers, "Content-Type": "application/json" };
   }
 
   try {
@@ -74,7 +133,7 @@ const uploadFile = async (endpoint, file, extraData = {}) => {
     method: "POST",
     body: formData,
     headers: {
-      Accept: "application/json",
+      ...(await buildHeaders()),
       // ⚠️ Do NOT set "Content-Type" manually; let the browser handle it
     },
   };

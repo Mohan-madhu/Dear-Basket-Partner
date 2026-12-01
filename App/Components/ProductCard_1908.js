@@ -58,7 +58,7 @@ const ProductCard = ({ product }) => {
     if (!product?.image) return null;
     if (product?.image.startsWith("file://")) return product?.image;
     if (product?.image.startsWith("http")) return product?.image;
-    return "https://dev.dine360.ca/backend/" + product?.image.replace(/^\/+/, "").slice(2);
+    return "https://git-pipeline.metatronhost.in/node/" + product?.image.replace(/^\/+/, "").slice(2);
   };
 
 

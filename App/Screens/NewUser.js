@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   Image,
-  Alert,
   Animated,
   Easing,
   KeyboardAvoidingView,
@@ -69,6 +68,7 @@ const NewUser = () => {
   const [usertype, setUsertype] = useState("USER");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [rcu, setRcu] = useState("SELF");
   const [fileInfo, setFileInfo] = useState(null);
   const [profileImage, setProfileImage] = useState(null);
@@ -176,6 +176,14 @@ const NewUser = () => {
       Toaster.errortop("Password is required");
       return false;
     }
+    if (password.length < 6) {
+      Toaster.errortop("Password must be at least 6 characters");
+      return false;
+    }
+    if (password !== confirmPassword) {
+      Toaster.errortop("Passwords do not match");
+      return false;
+    }
     if (!mobile.trim()) {
       Toaster.errortop("Mobile is required");
       return false;
@@ -227,7 +235,6 @@ const NewUser = () => {
         rcu: rcuValue,
       };
 
-      console.log(payload)
       const res = await API.POST("UserSignUp", payload);
 
       if (res.Message === "User inserted successfully.") {
@@ -245,11 +252,8 @@ const NewUser = () => {
           }),
         ]).start();
 
-        Alert.alert(
-          "User Created 🎉",
-          `Username: ${mobile}\nPassword: ${password}`,
-          [{ text: "OK", onPress: () => nav.goBack() }]
-        );
+        Toaster.successtop("User created successfully");
+        nav.goBack();
       } else {
         Toaster.errortop(res.Message || "Failed to create user");
       }
@@ -458,6 +462,16 @@ const NewUser = () => {
               placeholder="Set a secure password"
               value={password}
               onChangeText={setPassword}
+              secureTextEntry
+              style={styles.input}
+              placeholderTextColor="#999"
+            />
+
+            <Text style={styles.label}>Confirm Password *</Text>
+            <TextInput
+              placeholder="Re-enter password"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
               secureTextEntry
               style={styles.input}
               placeholderTextColor="#999"

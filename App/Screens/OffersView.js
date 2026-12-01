@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
     View,
     Text,
@@ -12,7 +12,7 @@ import {
     StyleSheet,
     RefreshControl,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { API } from "../../App_Utils/Services/APIService";
 import Toaster from "../../App_Utils/Services/ToastService";
 import { MaterialIcons, AntDesign, Feather } from '@expo/vector-icons';
@@ -29,9 +29,10 @@ const ViewOffersPage = () => {
     const [selectedOffer, setSelectedOffer] = useState(null);
     const navigation = useNavigation();
 
-    const fetchOffers = async () => {
+    const fetchOffers = useCallback(async (forceFresh = false) => {
         try {
-            const res = await API.GET("Offers");
+            const getOffers = forceFresh && API.GET_FRESH ? API.GET_FRESH : API.GET;
+            const res = await getOffers("Offers");
             if (res && res.Response) {
                 setOffers(res.Response);
             }
@@ -43,14 +44,16 @@ const ViewOffersPage = () => {
         }
     };
 
-    const handleRefresh = () => {
+    const handleRefresh = async () => {
         setRefreshing(true);
-        fetchOffers();
-    };
-
-    useEffect(() => {
-        fetchOffers();
+        await fetchOffers(true);
     }, []);
+
+    useFocusEffect(
+        useCallback(() => {
+            fetchOffers(true);
+        }, [fetchOffers])
+    );
 
     const renderOfferItem = (offer) => (
         <TouchableOpacity

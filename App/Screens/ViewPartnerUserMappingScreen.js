@@ -97,7 +97,7 @@ const ViewPartnerUserMappingScreen = () => {
 
     const profileurl =
       profile.startsWith("~/") || profile.startsWith("/")
-        ? "https://dev.dine360.ca/backend" + profile.slice(1)
+        ? "https://git-pipeline.metatronhost.in/node" + profile.slice(1)
         : profile;
 
     return (

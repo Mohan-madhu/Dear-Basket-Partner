@@ -7,6 +7,8 @@ import {
     Dimensions,
     TouchableOpacity,
     StatusBar,
+    Alert,
+    Linking,
 } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { LinearGradient } from "expo-linear-gradient";
@@ -30,6 +32,15 @@ const SCAN_BOX_SIZE = Math.min(width * 0.75, 280);
 export default function QRScanner({ navigation }) {
     const [permission, requestPermission] = useCameraPermissions();
     const [scanned, setScanned] = useState(false);
+
+    useEffect(() => {
+        const unsubscribe = navigation.addListener('focus', () => {
+            setScanned(false);
+            cornerOpacity.value = 1;
+            successCheckmark.value = 0;
+        });
+        return unsubscribe;
+    }, [navigation]);
 
     const scanLineY = useSharedValue(0);
     const borderScale = useSharedValue(1);
@@ -88,8 +99,17 @@ export default function QRScanner({ navigation }) {
     }));
 
     const handleBarcodeScanned = ({ type, data }) => {
-        console.log("Scanned QR Code:", data);
+        const value = String(data || '').trim();
         if (scanned) return;
+
+        // Customer QR codes contain only a Dear Basket user id. Never pass
+        // arbitrary URLs or untrusted text into an API path.
+        if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/.test(value)) {
+            Alert.alert('Invalid QR code', 'Please scan a valid Dear Basket customer QR code.');
+            return;
+        }
+
+        console.log("Scanned QR Code:", value);
 
         setScanned(true);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -104,8 +124,8 @@ export default function QRScanner({ navigation }) {
         // Navigate after animation
         setTimeout(() => {
             navigation.navigate('QRUserOrders', {
-                qrData: data,
-                scanneduser: data
+                qrData: value,
+                scanneduser: value
             });
         }, 1200);
     };
@@ -133,6 +153,15 @@ export default function QRScanner({ navigation }) {
                     </Text>
                     <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
                         <Text style={styles.permissionButtonText}>Grant Camera Access</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.permissionButton, { marginTop: 12, backgroundColor: 'rgba(255,255,255,0.18)' }]}
+                        onPress={() => Linking.openSettings().catch(() => Alert.alert('Settings unavailable', 'Please enable camera access in system settings.'))}
+                    >
+                        <Text style={styles.permissionButtonText}>Open Settings</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={{ marginTop: 18, padding: 8 }} onPress={() => navigation.goBack()}>
+                        <Text style={styles.permissionButtonText}>Go Back</Text>
                     </TouchableOpacity>
                 </View>
             </View>

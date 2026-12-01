@@ -5,7 +5,6 @@ import {
   Text,
   TextInput,
   Pressable,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -99,11 +98,8 @@ const Signup = () => {
       const res = await API.POST("UserSignUp", payload);
 
       if (res?.Message === "User inserted successfully.") {
-        Alert.alert(
-          "User Created 🎉",
-          `Username: ${mobile}\nPassword: ${password}`,
-          [{ text: "OK", onPress: () => nav.goBack() }]
-        );
+        Toaster.successtop("User created successfully");
+        nav.goBack();
       } else {
         Toaster.errortop(res?.Message || "Failed to create user");
       }

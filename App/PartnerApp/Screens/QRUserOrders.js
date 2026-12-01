@@ -531,8 +531,9 @@ export default function QRUserOrders() {
             try {
                 const role = await Storage.getData("ROLE");
                 const user = await Storage.getData("USER");
-                setROLE("ADMIN");
-                console.log("User role:", role);
+                const normalizedRole = String(role || '').trim().toUpperCase();
+                setROLE(normalizedRole);
+                console.log("User role:", normalizedRole);
                 const USERDATA = await Storage.getData("DATA");
                 const USER = USERDATA?.transid;
                 setUSER(USER || 'PARTNER USER NOT FOUND');;
@@ -575,7 +576,8 @@ export default function QRUserOrders() {
             const USER = USERDATA?.transid;
 
             log("Fetching orders from endpoint: ProductOrder");
-            const res = await API.GET(`ProductOrder/user/${scanneduser}`);
+            if (!USER) throw new Error('Partner session is missing. Please sign in again.');
+            const res = await API.GET(`ProductOrder/user/${encodeURIComponent(scanneduser)}?partnerid=${encodeURIComponent(USER)}`);
 
             const apiresponse = (Array.isArray(res?.Response) ? res.Response : []).filter((order) => {
                 const normalizedStatus = String(order?.orderstatus || '').trim().toLowerCase();
@@ -830,6 +832,10 @@ export default function QRUserOrders() {
 
         const updateOrderStatus = async (newStatus) => {
             if (!newStatus) return;
+            if (!USER || USER === 'PARTNER USER NOT FOUND') {
+                Alert.alert('Session expired', 'Please sign in again before updating an order.');
+                return;
+            }
 
             try {
                 setGlobalLoading(true, `Updating order to ${newStatus}...`);
@@ -939,7 +945,7 @@ export default function QRUserOrders() {
             if (!imagePath) return null;
             if (imagePath.startsWith("file://")) return imagePath;
             if (imagePath.startsWith("http")) return imagePath;
-            return "https://dev.dine360.ca/backend/" + imagePath.replace(/^\/+/, "").replace("~/", "");
+            return "https://git-pipeline.metatronhost.in/node/" + imagePath.replace(/^\/+/, "").replace("~/", "");
         };
 
         const parseOrderData = () => {
@@ -1062,7 +1068,11 @@ export default function QRUserOrders() {
                 <View className="flex-row mt-3" style={{ gap: 8 }}>
                     {buttonConfig && (
                         <TouchableOpacity
-                            onPress={() => updateOrderStatus(nextStatus)}
+                            onPress={() => Alert.alert(
+                                'Confirm status change',
+                                `Change this order to ${nextStatus}?`,
+                                [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => updateOrderStatus(nextStatus) }]
+                            )}
                             style={{
                                 flex: 1,
                                 backgroundColor: buttonConfig.color,

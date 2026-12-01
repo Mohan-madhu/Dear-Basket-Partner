@@ -141,6 +141,23 @@ const isKitchenOrder = (order) =>
   String(order?.order_type || "").toLowerCase() === "kitchen_order" ||
   String(order?.ordertype || "").toLowerCase() === "kitchen_order";
 
+const matchesOrderProduct = (order, query) => {
+  if (!query) return false;
+  let items = [];
+  try {
+    const parsed = typeof order?.orderdata === "string"
+      ? JSON.parse(order.orderdata)
+      : order?.orderdata;
+    items = Array.isArray(parsed) ? parsed : parsed?.items || [];
+  } catch (_) {
+    items = [];
+  }
+  return items.some((item) =>
+    [item?.productname, item?.product, item?.name, item?.variantname]
+      .some((value) => String(value || '').toLowerCase().includes(query))
+  );
+};
+
 const hasOrdersForType = (list, type) => {
   if (!Array.isArray(list) || list.length === 0) return false;
   if (type === 'fast') return list.some(isFastDeliveryOrder);
@@ -336,12 +353,7 @@ const MyOrdersScreen = () => {
         pageSize: 200,
       };
 
-      let res = null;
-      try {
-        res = await API.PUT(`ProductReturn/user/${userId}`, payload);
-      } catch {
-        res = await API.GET(`ProductReturn/user/${userId}`);
-      }
+       const res = await API.GET(`ProductReturn/user/${userId}`);
 
       const response = Array.isArray(res?.Response) ? res.Response : [];
       setReturnOrders(response);
@@ -422,12 +434,7 @@ const MyOrdersScreen = () => {
     setReturnDetailsVisible(true);
     setReturnDetailsLoading(true);
     try {
-      let res = null;
-      try {
-        res = await API.PUT('ProductReturn/detail', { returnid: item.returnid });
-      } catch {
-        res = await API.GET(`ProductReturn/${item.returnid}`);
-      }
+       const res = await API.GET(`ProductReturn/detail?returnid=${encodeURIComponent(item.returnid)}`);
 
       setSelectedReturnDetail({
         Header: res?.Header || null,
@@ -469,6 +476,7 @@ const MyOrdersScreen = () => {
           status.includes(query) ||
           customer.includes(query) ||
           product.includes(query) ||
+          matchesOrderProduct(item, query) ||
           matchesCustomerPhone(item, query)
         );
       });

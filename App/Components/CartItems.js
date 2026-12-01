@@ -136,7 +136,7 @@ const AnimatedStars = ({ rating }) => {
                         {/* Product Image Container */}
                         <View className="relative justify-center mr-6">
                             <Image
-                                source={{ uri: item.imageurl.replace("~", "https://dev.dine360.ca/backend") }}
+                                source={{ uri: item.imageurl.replace("~", "https://git-pipeline.metatronhost.in/node") }}
                                 style={{ width: 100, height: 100, borderRadius: 8 }}
                                 contentFit="fill"
                                 transition={300}

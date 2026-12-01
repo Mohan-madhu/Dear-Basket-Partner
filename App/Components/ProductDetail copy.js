@@ -142,8 +142,8 @@ export default function ProductDetail({ product, onUpdate, onDelete }) {
     if (!imageUri) return null;
     if (imageUri.startsWith("file://")) return imageUri;
     if (imageUri.startsWith("http")) return imageUri;
-    //console.log("https://dev.dine360.ca/backend/" + imageUri.replace(/^\/+/, "").slice(2));
-    return "https://dev.dine360.ca/backend/" + imageUri.replace(/^\/+/, "").slice(2);
+    //console.log("https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2));
+    return "https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2);
   };
   console.log(getImageURI());
 
@@ -182,8 +182,8 @@ export default function ProductDetail({ product, onUpdate, onDelete }) {
       if (!imageUri) return null;
       if (imageUri.startsWith("file://")) return imageUri;
       if (imageUri.startsWith("http")) return imageUri;
-      //console.log("https://dev.dine360.ca/backend/" + imageUri.replace(/^\/+/, "").slice(2));
-      return "https://dev.dine360.ca/backend/" + imageUri.replace(/^\/+/, "").slice(2);
+      //console.log("https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2));
+      return "https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2);
     };
     return (
       <TouchableOpacity

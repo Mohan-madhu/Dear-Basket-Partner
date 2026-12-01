@@ -35,6 +35,7 @@ export default function PartnerProfileScreen({ navigation }) {
   const [partnerId, setPartnerId] = useState('');
   const [role, setRole] = useState('PARTNER');
   const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
 
   const setField = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -96,17 +97,18 @@ export default function PartnerProfileScreen({ navigation }) {
   };
 
   const saveProfile = async () => {
+    if (saving) return;
     const validationError = validate();
     if (validationError) {
       Alert.alert('Check Details', validationError);
       return;
     }
+    setSaving(true);
 
     const payload = {
       userid: partnerId,
       name: form.name.trim(),
       mobile: form.mobile.trim(),
-      username: form.mobile.trim(),
       dob: form.dob.trim() || null,
       deliveryaddress: form.deliveryaddress.trim(),
       address: form.deliveryaddress.trim(),
@@ -131,7 +133,6 @@ export default function PartnerProfileScreen({ navigation }) {
         ...existing,
         name: payload.name,
         mobile: payload.mobile,
-        username: payload.username,
         dob: payload.dob,
         address: payload.address,
         deliveryaddress: payload.deliveryaddress,
@@ -149,6 +150,7 @@ export default function PartnerProfileScreen({ navigation }) {
       Alert.alert('Update Failed', 'Unable to update your profile right now. Please try again.');
     } finally {
       setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -206,9 +208,9 @@ export default function PartnerProfileScreen({ navigation }) {
             </Text>
           </View>
 
-          <TouchableOpacity onPress={saveProfile} activeOpacity={0.88} className="min-h-12 bg-blue-600 rounded-lg flex-row items-center justify-center">
+          <TouchableOpacity onPress={saveProfile} disabled={saving} activeOpacity={0.88} className={`min-h-12 rounded-lg flex-row items-center justify-center ${saving ? 'bg-blue-300' : 'bg-blue-600'}`}>
             <Ionicons name="save-outline" size={19} color="#ffffff" />
-            <Text className="text-white font-bold ml-2">Save Changes</Text>
+            <Text className="text-white font-bold ml-2">{saving ? 'Saving...' : 'Save Changes'}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

@@ -159,7 +159,7 @@ const PartnerUserMappingScreen = () => {
 
 
     if (profile.startsWith("~/") || profile.startsWith("/")) {
-      var profileurl = "https://dev.dine360.ca/backend" + profile?.slice(1)
+      var profileurl = "https://git-pipeline.metatronhost.in/node" + profile?.slice(1)
       //   console.log(profileurl)
       return (
         // <View className="w-14 h-14 rounded-full bg-gray-100 items-center justify-center border border-gray-200">

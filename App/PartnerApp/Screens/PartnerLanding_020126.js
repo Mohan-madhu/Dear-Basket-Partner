@@ -1136,7 +1136,7 @@ export default function PartnerLanding() {
       if (imagePath.startsWith("http")) return imagePath;
 
       return (
-        "https://dev.dine360.ca/backend/" +
+        "https://git-pipeline.metatronhost.in/node/" +
         imagePath.replace(/^\/+/, "").replace("~/", "")
       );
     };

@@ -98,7 +98,7 @@ const MyOrdersScreen = () => {
         if (!imagePath) return null;
         if (imagePath.startsWith("file://")) return imagePath;
         if (imagePath.startsWith("http")) return imagePath;
-        return "https://dev.dine360.ca/backend/" + imagePath.replace(/^\/+/, "").replace("~/", "");
+        return "https://git-pipeline.metatronhost.in/node/" + imagePath.replace(/^\/+/, "").replace("~/", "");
     };
 
     if (loading) {
@@ -167,7 +167,7 @@ const OrderCard = ({ order }) => {
         if (!imagePath) return null;
         if (imagePath.startsWith("file://")) return imagePath;
         if (imagePath.startsWith("http")) return imagePath;
-        return "https://dev.dine360.ca/backend/" + imagePath.replace(/^\/+/, "").replace("~/", "");
+        return "https://git-pipeline.metatronhost.in/node/" + imagePath.replace(/^\/+/, "").replace("~/", "");
     };
 
     const parseOrderData = () => {

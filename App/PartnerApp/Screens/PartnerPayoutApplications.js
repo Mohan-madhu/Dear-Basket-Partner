@@ -419,7 +419,7 @@ export default function PartnerPayoutApplications({
       setIsSubmitting(true);
       loadingRef.current?.(true, 'Submitting payout application...');
       const submittedOrderIds = new Set(
-        selectedOrders.map((o) => String(o?.productorderid || '')).filter(Boolean)
+        selectedOrders.map((o) => String(o?.productorderid || o?.orderid || '')).filter(Boolean)
       );
       const productOrderIds = selectedOrders
         .filter((order) => !isKitchenPayoutOrder(order))
@@ -441,7 +441,7 @@ export default function PartnerPayoutApplications({
         payoutifsc: payoutType === 'BankTransfer' ? ifsc.trim() : null,
         payoutapplicationapplied: '1',
         payoutapplicationappliedby: resolvedPartnerId,
-        payoutapplicationorderids: selectedOrders.map((o) => o?.productorderid).filter(Boolean).join(','),
+        payoutapplicationorderids: selectedOrders.map((o) => o?.productorderid || o?.orderid).filter(Boolean).join(','),
         payoutapplicationproductorderids: productOrderIds.join(','),
         payoutapplicationkitchenorderids: kitchenOrderIds.join(','),
         rcu: resolvedPartnerId,
@@ -491,6 +491,8 @@ export default function PartnerPayoutApplications({
           };
         })
       );
+    } catch (error) {
+      Alert.alert('Payout failed', error?.message || 'Unable to submit the payout application. Please try again.');
     } finally {
       setIsSubmitting(false);
       loadingRef.current?.(false);
@@ -509,6 +511,8 @@ export default function PartnerPayoutApplications({
       });
       await loadAll(false);
       setShowDetailsModal(false);
+    } catch (error) {
+      Alert.alert('Verification failed', error?.message || 'Unable to verify this payout right now.');
     } finally {
       setActionInProgress(false);
       loadingRef.current?.(false);
@@ -527,6 +531,8 @@ export default function PartnerPayoutApplications({
       });
       await loadAll(false);
       setShowDetailsModal(false);
+    } catch (error) {
+      Alert.alert('Cancellation failed', error?.message || 'Unable to cancel this payout right now.');
     } finally {
       setActionInProgress(false);
       loadingRef.current?.(false);
@@ -570,8 +576,10 @@ export default function PartnerPayoutApplications({
           style: 'destructive',
           onPress: async () => {
             await Storage.removeData('USER');
+            await Storage.removeData('USERID');
             await Storage.removeData('ROLE');
             await Storage.removeData('DATA');
+            await Storage.removeData('ACCESS_TOKEN');
             resetToLogin(navigation);
           },
         },
