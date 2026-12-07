@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Platform, ScrollView, Text, TouchableOpacity, View } from "react-native";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import { Alert, Modal, Platform, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
 import Toaster from "../../../App_Utils/Services/ToastService";
@@ -8,10 +8,48 @@ import { DearKitchenAPI } from "../Services/DearKitchenAPI";
 import { useDearKitchen } from "../Contexts/DearKitchenContext";
 import { resetToDearKitchenLogin } from "../../../App_Utils/Services/AuthNavigationService";
 
-const formatSlotTime = (date) => {
+// QA PARTNER-005: a slot is now a From–To range, picked with a 12-hour (AM/PM) clock.
+// It is still stored in the existing `slottime` column, as "HH:MM - HH:MM" in 24-hour
+// time, so the database sort (ORDER BY slottime) stays correct and the customer
+// checkout (which reads the first HH:MM as the start time) keeps working.
+// Older single-time slots ("06:00") are still shown correctly.
+
+const toSlotValue = (date) => {
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
   return `${hours}:${minutes}`;
+};
+
+const toMinutes = (date) => date.getHours() * 60 + date.getMinutes();
+
+const formatTime12 = (date) => {
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+  return `${hour12}:${minutes} ${suffix}`;
+};
+
+const hhmmTo12 = (value) => {
+  const match = String(value || "").trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return String(value || "").trim();
+  const date = new Date();
+  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  return formatTime12(date);
+};
+
+export const formatSlotLabel = (slottime) => {
+  const text = String(slottime || "").trim();
+  if (!text) return "—";
+  const parts = text.split(/\s*-\s*/);
+  if (parts.length === 2) return `${hhmmTo12(parts[0])} – ${hhmmTo12(parts[1])}`;
+  return hhmmTo12(text);
+};
+
+const atTime = (hours, minutes = 0) => {
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+  return date;
 };
 
 const TimeslotsScreen = ({ navigation }) => {
@@ -20,7 +58,9 @@ const TimeslotsScreen = ({ navigation }) => {
   const [mealTypes, setMealTypes] = useState([]);
   const [timeslots, setTimeslots] = useState([]);
   const [selectedMealType, setSelectedMealType] = useState(null);
-  const [showPicker, setShowPicker] = useState(false);
+  const [fromTime, setFromTime] = useState(null);
+  const [toTime, setToTime] = useState(null);
+  const [iosPickerField, setIosPickerField] = useState(null);
   const loginAlertShown = useRef(false);
 
   const requireLoginAgain = useCallback(() => {
@@ -38,24 +78,12 @@ const TimeslotsScreen = ({ navigation }) => {
       }
       return;
     }
-      setLoading(true, "Loading meal slots...");
+    setLoading(true, "Loading meal slots...");
     try {
-      // Request meal types and timeslots. Backend expects kitchenid as a path param.
-      let timeslotUrl = `timeslots/${encodeURIComponent(kitchenId)}`;
-      // If a meal type is selected, pass it as a query param (backend reads req.query.mealtypeid)
-      if (selectedMealType) {
-        const mtid = selectedMealType?.mealtypeid || selectedMealType?.transid;
-        timeslotUrl += `?mealtypeid=${encodeURIComponent(mtid)}`;
-      }
       const [mealRes, slotRes] = await Promise.all([
         DearKitchenAPI.GET("mealtypes"),
-        DearKitchenAPI.GET(timeslotUrl),
+        DearKitchenAPI.GET(`timeslots/${encodeURIComponent(kitchenId)}`),
       ]);
-      
-      console.log("Meal types response:", mealRes);
-      console.log("Timeslots response:", slotRes);
-
-      // responses handled below
       setMealTypes(Array.isArray(mealRes?.Response) ? mealRes.Response : []);
       setTimeslots(Array.isArray(slotRes?.Response) ? slotRes.Response : []);
     } catch (error) {
@@ -83,18 +111,70 @@ const TimeslotsScreen = ({ navigation }) => {
     }, {});
   }, [timeslots]);
 
-  const addSlot = async (date) => {
+  const openAddSlot = (meal) => {
+    setSelectedMealType(meal);
+    setFromTime(null);
+    setToTime(null);
+    setIosPickerField(null);
+  };
+
+  const closeAddSlot = () => {
+    setSelectedMealType(null);
+    setFromTime(null);
+    setToTime(null);
+    setIosPickerField(null);
+  };
+
+  const pickTime = (field) => {
+    const current = field === "from" ? fromTime : toTime;
+    const fallback = field === "from" ? atTime(7) : fromTime ? new Date(fromTime.getTime() + 2 * 60 * 60 * 1000) : atTime(9);
+    const apply = (date) => (field === "from" ? setFromTime(date) : setToTime(date));
+
+    if (Platform.OS === "android") {
+      DateTimePickerAndroid.open({
+        mode: "time",
+        is24Hour: false,
+        value: current || fallback,
+        onChange: (event, date) => {
+          if (event.type === "set" && date) apply(date);
+        },
+      });
+      return;
+    }
+    if (!current) apply(fallback);
+    setIosPickerField(field);
+  };
+
+  const saveSlot = async () => {
     if (!selectedMealType) return;
-    setShowPicker(false);
+    if (!fromTime || !toTime) {
+      Toaster.errortop("Please choose both From and To times");
+      return;
+    }
+    if (toMinutes(toTime) <= toMinutes(fromTime)) {
+      Toaster.errortop("To time must be after From time");
+      return;
+    }
+    const slottime = `${toSlotValue(fromTime)} - ${toSlotValue(toTime)}`;
+    const mealTypeId = selectedMealType?.mealtypeid || selectedMealType?.transid;
+    const duplicate = (groupedSlots[String(mealTypeId)] || []).some(
+      (slot) => String(slot?.slottime || "").trim() === slottime
+    );
+    if (duplicate) {
+      Toaster.errortop("This timeslot already exists");
+      return;
+    }
+
     setLoading(true, "Adding timeslot...");
     try {
       await DearKitchenAPI.POST("timeslots", {
         kitchenid: kitchenId,
-        mealtypeid: selectedMealType?.mealtypeid || selectedMealType?.transid,
-        slottime: formatSlotTime(date),
+        mealtypeid: mealTypeId,
+        slottime,
         rcu: partnerId,
       });
       Toaster.successtop("Timeslot added");
+      closeAddSlot();
       loadData();
     } catch (error) {
       Alert.alert("Error", error?.message || "Failed to add timeslot");
@@ -104,7 +184,7 @@ const TimeslotsScreen = ({ navigation }) => {
   };
 
   const deleteSlot = (slot) => {
-    Alert.alert("Delete Timeslot", "Remove this timeslot?", [
+    Alert.alert("Delete Timeslot", `Remove ${formatSlotLabel(slot?.slottime)}?`, [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -112,11 +192,14 @@ const TimeslotsScreen = ({ navigation }) => {
         onPress: async () => {
           setLoading(true, "Deleting timeslot...");
           try {
+            // QA PARTNER-005: the API deletes by `slotid` (req.body.slotid). The app
+            // used to send `timeslotid`, so every delete returned 404 "Not found".
             await DearKitchenAPI.DELETE("timeslots", {
-              timeslotid: slot?.timeslotid || slot?.transid,
+              slotid: slot?.slotid || slot?.timeslotid || slot?.transid,
               kitchenid: kitchenId,
               luu: partnerId,
             });
+            Toaster.successtop("Timeslot removed");
             loadData();
           } catch (error) {
             Alert.alert("Error", error?.message || "Failed to delete timeslot");
@@ -127,6 +210,18 @@ const TimeslotsScreen = ({ navigation }) => {
       },
     ]);
   };
+
+  const renderTimeField = (label, value, field) => (
+    <TouchableOpacity
+      onPress={() => pickTime(field)}
+      className={`flex-1 bg-orange-50 border rounded-2xl px-3 py-3 ${iosPickerField === field ? "border-orange-500" : "border-orange-100"}`}
+    >
+      <Text className="text-xs font-bold text-stone-500">{label}</Text>
+      <Text className={`text-lg font-extrabold mt-1 ${value ? "text-stone-900" : "text-stone-400"}`}>
+        {value ? formatTime12(value) : "Select time"}
+      </Text>
+    </TouchableOpacity>
+  );
 
   return (
     <View className="flex-1 bg-orange-50">
@@ -155,13 +250,7 @@ const TimeslotsScreen = ({ navigation }) => {
                     {meal?.mealtypename || meal?.name || "Meal Type"}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  onPress={() => {
-                    setSelectedMealType(meal);
-                    setShowPicker(true);
-                  }}
-                  className="bg-orange-500 rounded-full p-2"
-                >
+                <TouchableOpacity onPress={() => openAddSlot(meal)} className="bg-orange-500 rounded-full p-2">
                   <MaterialCommunityIcons name="plus" size={18} color="#fff7ed" />
                 </TouchableOpacity>
               </View>
@@ -169,42 +258,67 @@ const TimeslotsScreen = ({ navigation }) => {
               {slots.length === 0 ? (
                 <Text className="text-xs text-stone-400">No timeslots added</Text>
               ) : (
-                <View className="flex-row flex-wrap">
-                  {slots.map((slot, index) => (
-                    <TouchableOpacity
-                      key={slot?.timeslotid || slot?.transid || index}
-                      onLongPress={() => deleteSlot(slot)}
-                      className="bg-orange-50 border border-orange-100 rounded-full px-3 py-2 mr-2 mb-2 flex-row items-center"
-                    >
-                      <Text className="text-sm font-bold text-orange-800">{slot?.slottime}</Text>
-                      <MaterialCommunityIcons name="close" size={14} color="#f97316" style={{ marginLeft: 6 }} />
-                    </TouchableOpacity>
-                  ))}
-                </View>
+                <>
+                  <View className="flex-row flex-wrap">
+                    {slots.map((slot, index) => (
+                      <TouchableOpacity
+                        key={slot?.slotid || slot?.timeslotid || slot?.transid || index}
+                        onPress={() => deleteSlot(slot)}
+                        className="bg-orange-50 border border-orange-100 rounded-full px-3 py-2 mr-2 mb-2 flex-row items-center"
+                      >
+                        <Text className="text-sm font-bold text-orange-800">{formatSlotLabel(slot?.slottime)}</Text>
+                        <MaterialCommunityIcons name="close" size={14} color="#f97316" style={{ marginLeft: 6 }} />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <Text className="text-[11px] text-stone-400 mt-1">Tap a slot to remove it</Text>
+                </>
               )}
             </View>
           );
         })}
       </ScrollView>
 
-      {showPicker ? (
-        <DateTimePicker
-          mode="time"
-          value={new Date()}
-          is24Hour
-          display={Platform.OS === "ios" ? "spinner" : "default"}
-          onChange={(event, selectedDate) => {
-            if (event.type === "dismissed") {
-              setShowPicker(false);
-              return;
-            }
-            if (selectedDate) addSlot(selectedDate);
-          }}
-        />
-      ) : null}
+      <Modal visible={!!selectedMealType} transparent animationType="slide" onRequestClose={closeAddSlot}>
+        <View className="flex-1 bg-black/50 justify-end">
+          <View className="bg-white rounded-t-[32px] p-5">
+            <Text className="text-xl font-extrabold text-stone-900">Add Timeslot</Text>
+            <Text className="text-xs text-stone-500 mt-1 mb-4">
+              {selectedMealType?.mealtypename || selectedMealType?.name || "Meal"} • customers can order for this time window
+            </Text>
+
+            <View className="flex-row">
+              {renderTimeField("From", fromTime, "from")}
+              <View className="w-3" />
+              {renderTimeField("To", toTime, "to")}
+            </View>
+
+            {Platform.OS === "ios" && iosPickerField ? (
+              <DateTimePicker
+                mode="time"
+                display="spinner"
+                value={(iosPickerField === "from" ? fromTime : toTime) || atTime(7)}
+                onChange={(event, date) => {
+                  if (!date) return;
+                  if (iosPickerField === "from") setFromTime(date);
+                  else setToTime(date);
+                }}
+              />
+            ) : null}
+
+            <View className="flex-row mt-5">
+              <TouchableOpacity onPress={closeAddSlot} className="flex-1 bg-stone-100 py-4 rounded-2xl mr-2">
+                <Text className="text-stone-700 text-center font-bold">Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={saveSlot} className="flex-1 bg-orange-500 py-4 rounded-2xl ml-2">
+                <Text className="text-white text-center font-bold">Save Slot</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
 
 export default TimeslotsScreen;
-
