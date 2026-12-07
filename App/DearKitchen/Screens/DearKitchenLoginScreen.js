@@ -83,9 +83,16 @@ const DearKitchenLoginScreen = ({ navigation }) => {
         return;
       }
 
+      if (!loginRes?.accessToken) {
+        throw new Error("Login response did not include a secure access token.");
+      }
+      // QA PARTNER-002: store this user's token before any authenticated
+      // Dear Kitchen call (previously none was stored, or a stale one was reused).
+      await Storage.storeData("ACCESS_TOKEN", loginRes.accessToken);
       const kitchen = await getKitchenForPartner(matchedUser?.transid);
 
       if (!kitchen) {
+        await Storage.removeData("ACCESS_TOKEN");
         Alert.alert("No Kitchen Found", "No kitchen is mapped to this kitchen partner account.");
         return;
       }
@@ -99,6 +106,7 @@ const DearKitchenLoginScreen = ({ navigation }) => {
       navigation.replace("DearKitchenDashboard");
     } catch (error) {
       console.error("Dear Kitchen login error:", error);
+      await Storage.removeData("ACCESS_TOKEN");
       Alert.alert("Error", error?.message || "Failed to login");
     } finally {
       setLoading(false);
