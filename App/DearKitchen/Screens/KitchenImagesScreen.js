@@ -197,13 +197,31 @@ const KitchenImagesScreen = ({ navigation }) => {
     ]);
   };
 
-  const toggleImage = async (image) => {
+  const toggleImage = (image) => {
+    const isActive = image?.isactive == null ? true : Number(image.isactive) === 1;
+    if (!isActive) {
+      saveImageStatus(image, 1);
+      return;
+    }
+    // QA PARTNER-007: the list API only returns active images, so a deactivated
+    // image disappears from this screen and cannot be re-activated from the app.
+    Alert.alert(
+      "Hide this image?",
+      "Customers will no longer see it, and it will be removed from this list. It cannot be shown again from the app.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Hide", style: "destructive", onPress: () => saveImageStatus(image, 0) },
+      ]
+    );
+  };
+
+  const saveImageStatus = async (image, isactive) => {
     setLoading(true, "Updating image status...");
     try {
       await DearKitchenAPI.PUT("kitchenimages", {
         ...image,
         imageid: image?.imageid || image?.transid,
-        isactive: Number(image?.isactive || 0) === 1 ? 0 : 1,
+        isactive,
         luu: partnerId,
       });
       loadImages();
@@ -237,7 +255,9 @@ const KitchenImagesScreen = ({ navigation }) => {
         ) : (
           images.map((image, index) => {
             const uri = getKitchenImageUrl(image?.imageurl);
-            const active = Number(image?.isactive || 0) === 1;
+            // QA PARTNER-007: sp_dk_GetKitchenImages returns only active images and
+            // does not return `isactive`, so a missing value means "active".
+            const active = image?.isactive == null ? true : Number(image.isactive) === 1;
             return (
               <View key={image?.imageid || image?.transid || index} className="bg-white rounded-3xl mb-4 overflow-hidden border border-orange-100">
                 {uri ? (
