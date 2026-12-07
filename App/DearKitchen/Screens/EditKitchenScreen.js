@@ -22,11 +22,14 @@ import { DearKitchenAPI, getKitchenImageUrl } from "../Services/DearKitchenAPI";
 import { useDearKitchen } from "../Contexts/DearKitchenContext";
 import { resetToDearKitchenLogin } from "../../../App_Utils/Services/AuthNavigationService";
 
+// QA PARTNER-003: cook gender is a fixed choice (same options as the Admin app),
+// rendered as buttons instead of a free-text field.
+const cookGenderOptions = ["Male", "Female", "Other"];
+
 const fields = [
   ["kitchenname", "Kitchen Name"],
   ["description", "Description", true],
   ["cuisinetype", "Cuisine Type"],
-  ["cookgender", "Cook Gender"],
   ["fssainumber", "FSSAI Number"],
   ["address", "Address", true],
   ["city", "City"],
@@ -68,6 +71,34 @@ const getKitchenForm = (kitchen = {}) => ({
   payoutaccountnumber: kitchen?.payoutaccountnumber || "",
   payoutifsc: kitchen?.payoutifsc || "",
 });
+
+// QA PARTNER-003: defined outside EditKitchenScreen. When it was declared inside
+// the screen, every keystroke created a new component type, so React remounted
+// both image cards and the images reloaded (flicker).
+const KitchenImageField = React.memo(({ title, uri, onPress }) => (
+  <View className="bg-white rounded-3xl p-4 border border-orange-100 mb-3">
+    <Text className="text-sm font-extrabold text-stone-800 mb-3">{title}</Text>
+    <TouchableOpacity
+      onPress={onPress}
+      className="h-36 rounded-2xl bg-orange-50 border border-dashed border-orange-300 items-center justify-center overflow-hidden"
+    >
+      {uri ? (
+        <Image
+          cachePolicy="memory-disk"
+          source={{ uri }}
+          className="h-full w-full"
+          style={{ width: "100%", height: "100%" }}
+          contentFit="cover"
+        />
+      ) : (
+        <>
+          <MaterialCommunityIcons name="image-plus" size={34} color="#f97316" />
+          <Text className="text-xs font-semibold text-orange-700 mt-2">Upload image</Text>
+        </>
+      )}
+    </TouchableOpacity>
+  </View>
+));
 
 const EditKitchenScreen = ({ navigation }) => {
   const { kitchen, partnerId, hydrating, isAuthenticated, setKitchen, refreshKitchen } = useDearKitchen();
@@ -236,35 +267,10 @@ const EditKitchenScreen = ({ navigation }) => {
     }
   };
 
-  const ImagePicker = ({ field, title }) => {
-    const uri = files[field]?.uri || getKitchenImageUrl(form[field]);
-    return (
-      <View className="bg-white rounded-3xl p-4 border border-orange-100 mb-3">
-        <Text className="text-sm font-extrabold text-stone-800 mb-3">{title}</Text>
-        <TouchableOpacity
-          onPress={() => pickImage(field)}
-          className="h-36 rounded-2xl bg-orange-50 border border-dashed border-orange-300 items-center justify-center overflow-hidden"
-        >
-          {uri ? (
-            <>
-              <Image
-                cachePolicy="memory-disk"
-                source={{ uri }}
-                className="h-full w-full"
-                style={{ width: '100%', height: '100%' }}
-                contentFit="cover"
-              />
-            </>
-          ) : (
-            <>
-              <MaterialCommunityIcons name="image-plus" size={34} color="#f97316" />
-              <Text className="text-xs font-semibold text-orange-700 mt-2">Upload image</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
-    );
-  };
+  const profileImageUri = files.profileimage?.uri || getKitchenImageUrl(form.profileimage);
+  const coverImageUri = files.coverimage?.uri || getKitchenImageUrl(form.coverimage);
+  const pickProfileImage = useCallback(() => pickImage("profileimage"), []);
+  const pickCoverImage = useCallback(() => pickImage("coverimage"), []);
 
   return (
     <KeyboardAvoidingView
@@ -282,8 +288,8 @@ const EditKitchenScreen = ({ navigation }) => {
       </View>
 
       <ScrollView className="flex-1 px-5 pt-5" contentContainerClassName="pb-8">
-        <ImagePicker field="profileimage" title="Profile Image" />
-        <ImagePicker field="coverimage" title="Cover Image" />
+        <KitchenImageField title="Profile Image" uri={profileImageUri} onPress={pickProfileImage} />
+        <KitchenImageField title="Cover Image" uri={coverImageUri} onPress={pickCoverImage} />
 
         <View className="bg-white rounded-3xl p-4 border border-orange-100">
           {fields.map(([key, label, multiline]) => (
@@ -300,6 +306,24 @@ const EditKitchenScreen = ({ navigation }) => {
               />
             </View>
           ))}
+
+          <View className="mb-4">
+            <Text className="text-xs font-bold text-stone-600 mb-1.5">Cook Gender</Text>
+            <View className="flex-row">
+              {cookGenderOptions.map((gender) => {
+                const selected = form.cookgender.trim().toLowerCase() === gender.toLowerCase();
+                return (
+                  <TouchableOpacity
+                    key={gender}
+                    onPress={() => update("cookgender", selected ? "" : gender)}
+                    className={`flex-1 py-3 rounded-2xl border mr-2 ${selected ? "bg-orange-500 border-orange-500" : "bg-orange-50 border-orange-100"}`}
+                  >
+                    <Text className={`text-center font-bold ${selected ? "text-white" : "text-stone-700"}`}>{gender}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
 
           <View className="flex-row mb-4">
             <TouchableOpacity onPress={useCurrentLocation} className="flex-1 bg-orange-500 rounded-2xl py-3 mr-2">
