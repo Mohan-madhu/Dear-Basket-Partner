@@ -204,6 +204,21 @@ const DearKitchenLoginScreen = ({ navigation }) => {
             <Text className="text-orange-700 text-right font-semibold">Forgot Password?</Text>
           </TouchableOpacity>
         </View>
+
+        {/* QA PARTNER-008: matches "Switch to Dear Kitchen" on the Partner login.
+            Before, the only way back was an unlabelled arrow at the top left. */}
+        <View className="mt-6 items-center">
+          <Text className="text-xs text-stone-400 mb-3">Delivery partner account?</Text>
+          <TouchableOpacity
+            onPress={() => navigation.getParent()?.navigate("Login")}
+            className="w-full border border-blue-300 bg-blue-50 py-4 rounded-2xl flex-row items-center justify-center"
+          >
+            <Ionicons name="bicycle-outline" size={20} color="#1d4ed8" />
+            <Text className="text-blue-700 text-center text-base font-bold ml-2">
+              Switch to Delivery Partner
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
