@@ -14,6 +14,12 @@ import { resetToDearKitchenLogin } from "../../../App_Utils/Services/AuthNavigat
 // checkout (which reads the first HH:MM as the start time) keeps working.
 // Older single-time slots ("06:00") are still shown correctly.
 
+// QA PARTNER-006 (backend blocker): the live `tbl_dk_timeslots.slottime` column is too
+// short for "HH:MM - HH:MM" (insert fails with "String or binary data would be
+// truncated"). Until the backend widens it or adds start/end columns, only the
+// start time is saved ("HH:MM", 5 chars, as before). Set to true once fixed.
+const SLOT_RANGE_SUPPORTED = false;
+
 const toSlotValue = (date) => {
   const hours = String(date.getHours()).padStart(2, "0");
   const minutes = String(date.getMinutes()).padStart(2, "0");
@@ -147,15 +153,23 @@ const TimeslotsScreen = ({ navigation }) => {
 
   const saveSlot = async () => {
     if (!selectedMealType) return;
-    if (!fromTime || !toTime) {
-      Toaster.errortop("Please choose both From and To times");
+    if (!fromTime) {
+      Toaster.errortop(SLOT_RANGE_SUPPORTED ? "Please choose both From and To times" : "Please choose a start time");
       return;
     }
-    if (toMinutes(toTime) <= toMinutes(fromTime)) {
-      Toaster.errortop("To time must be after From time");
-      return;
+    if (SLOT_RANGE_SUPPORTED) {
+      if (!toTime) {
+        Toaster.errortop("Please choose both From and To times");
+        return;
+      }
+      if (toMinutes(toTime) <= toMinutes(fromTime)) {
+        Toaster.errortop("To time must be after From time");
+        return;
+      }
     }
-    const slottime = `${toSlotValue(fromTime)} - ${toSlotValue(toTime)}`;
+    const slottime = SLOT_RANGE_SUPPORTED
+      ? `${toSlotValue(fromTime)} - ${toSlotValue(toTime)}`
+      : toSlotValue(fromTime);
     const mealTypeId = selectedMealType?.mealtypeid || selectedMealType?.transid;
     const duplicate = (groupedSlots[String(mealTypeId)] || []).some(
       (slot) => String(slot?.slottime || "").trim() === slottime
@@ -288,9 +302,13 @@ const TimeslotsScreen = ({ navigation }) => {
             </Text>
 
             <View className="flex-row">
-              {renderTimeField("From", fromTime, "from")}
-              <View className="w-3" />
-              {renderTimeField("To", toTime, "to")}
+              {renderTimeField(SLOT_RANGE_SUPPORTED ? "From" : "Starts at", fromTime, "from")}
+              {SLOT_RANGE_SUPPORTED ? (
+                <>
+                  <View className="w-3" />
+                  {renderTimeField("To", toTime, "to")}
+                </>
+              ) : null}
             </View>
 
             {Platform.OS === "ios" && iosPickerField ? (
