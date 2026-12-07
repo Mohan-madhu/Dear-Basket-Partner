@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Image } from "expo-image";
 import * as DocumentPicker from "expo-document-picker";
-import { Picker } from "@react-native-picker/picker";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
 import { API } from "../../../App_Utils/Services/APIService";
@@ -279,10 +278,21 @@ const KitchenImagesScreen = ({ navigation }) => {
             <Text className="text-xl font-extrabold text-stone-900 mb-4">Add Kitchen Image</Text>
             <View className="bg-white rounded-3xl p-4 border border-orange-100">
               <Text className="text-xs font-bold text-stone-600 mb-1">Image Type</Text>
-              <View className="bg-orange-50 rounded-2xl mb-3">
-                <Picker selectedValue={form.imagetype} onValueChange={(value) => setForm((prev) => ({ ...prev, imagetype: value }))}>
-                  {imageTypes.map((type) => <Picker.Item key={type} label={type} value={type} />)}
-                </Picker>
+              {/* QA PARTNER-004: buttons instead of the native Picker, whose text was
+                  white on this light background when the phone is in dark mode. */}
+              <View className="flex-row flex-wrap mb-3">
+                {imageTypes.map((type) => {
+                  const selected = form.imagetype === type;
+                  return (
+                    <TouchableOpacity
+                      key={type}
+                      onPress={() => setForm((prev) => ({ ...prev, imagetype: type }))}
+                      className={`px-4 py-2 rounded-full border mr-2 mb-2 ${selected ? "bg-orange-500 border-orange-500" : "bg-orange-50 border-orange-200"}`}
+                    >
+                      <Text className={`font-bold capitalize ${selected ? "text-white" : "text-stone-700"}`}>{type}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
               <TextInput
                 value={form.imagedesc}
