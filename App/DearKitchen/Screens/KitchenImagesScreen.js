@@ -278,10 +278,15 @@ const KitchenImagesScreen = ({ navigation }) => {
                   </View>
                   <Text className="text-xs text-stone-500 mt-1">{image?.imagedesc || "No description"}</Text>
                   <View className="flex-row mt-4">
-                    <TouchableOpacity onPress={() => toggleImage(image)} className="flex-1 bg-lime-100 py-3 rounded-2xl mr-2">
-                      <Text className="text-lime-800 text-center font-bold">{active ? "Deactivate" : "Activate"}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => deleteImage(image)} className="flex-1 bg-red-50 py-3 rounded-2xl ml-2">
+                    {/* QA PARTNER-007: only offer Activate/Deactivate when the API returns
+                        `isactive`. Today it doesn't, and a deactivated image vanishes for good,
+                        so the button is hidden until the backend lists inactive images. */}
+                    {image?.isactive != null ? (
+                      <TouchableOpacity onPress={() => toggleImage(image)} className="flex-1 bg-lime-100 py-3 rounded-2xl mr-2">
+                        <Text className="text-lime-800 text-center font-bold">{active ? "Deactivate" : "Activate"}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity onPress={() => deleteImage(image)} className={`flex-1 bg-red-50 py-3 rounded-2xl ${image?.isactive != null ? "ml-2" : ""}`}>
                       <Text className="text-red-600 text-center font-bold">Delete</Text>
                     </TouchableOpacity>
                   </View>
