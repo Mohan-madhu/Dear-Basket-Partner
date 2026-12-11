@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Image } from "expo-image";
 import * as DocumentPicker from "expo-document-picker";
-import { Picker } from "@react-native-picker/picker";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
 import { API } from "../../../App_Utils/Services/APIService";
@@ -198,13 +197,31 @@ const KitchenImagesScreen = ({ navigation }) => {
     ]);
   };
 
-  const toggleImage = async (image) => {
+  const toggleImage = (image) => {
+    const isActive = image?.isactive == null ? true : Number(image.isactive) === 1;
+    if (!isActive) {
+      saveImageStatus(image, 1);
+      return;
+    }
+    // QA PARTNER-007: the list API only returns active images, so a deactivated
+    // image disappears from this screen and cannot be re-activated from the app.
+    Alert.alert(
+      "Hide this image?",
+      "Customers will no longer see it, and it will be removed from this list. It cannot be shown again from the app.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Hide", style: "destructive", onPress: () => saveImageStatus(image, 0) },
+      ]
+    );
+  };
+
+  const saveImageStatus = async (image, isactive) => {
     setLoading(true, "Updating image status...");
     try {
       await DearKitchenAPI.PUT("kitchenimages", {
         ...image,
         imageid: image?.imageid || image?.transid,
-        isactive: Number(image?.isactive || 0) === 1 ? 0 : 1,
+        isactive,
         luu: partnerId,
       });
       loadImages();
@@ -238,7 +255,9 @@ const KitchenImagesScreen = ({ navigation }) => {
         ) : (
           images.map((image, index) => {
             const uri = getKitchenImageUrl(image?.imageurl);
-            const active = Number(image?.isactive || 0) === 1;
+            // QA PARTNER-007: sp_dk_GetKitchenImages returns only active images and
+            // does not return `isactive`, so a missing value means "active".
+            const active = image?.isactive == null ? true : Number(image.isactive) === 1;
             return (
               <View key={image?.imageid || image?.transid || index} className="bg-white rounded-3xl mb-4 overflow-hidden border border-orange-100">
                 {uri ? (
@@ -259,10 +278,15 @@ const KitchenImagesScreen = ({ navigation }) => {
                   </View>
                   <Text className="text-xs text-stone-500 mt-1">{image?.imagedesc || "No description"}</Text>
                   <View className="flex-row mt-4">
-                    <TouchableOpacity onPress={() => toggleImage(image)} className="flex-1 bg-lime-100 py-3 rounded-2xl mr-2">
-                      <Text className="text-lime-800 text-center font-bold">{active ? "Deactivate" : "Activate"}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => deleteImage(image)} className="flex-1 bg-red-50 py-3 rounded-2xl ml-2">
+                    {/* QA PARTNER-007: only offer Activate/Deactivate when the API returns
+                        `isactive`. Today it doesn't, and a deactivated image vanishes for good,
+                        so the button is hidden until the backend lists inactive images. */}
+                    {image?.isactive != null ? (
+                      <TouchableOpacity onPress={() => toggleImage(image)} className="flex-1 bg-lime-100 py-3 rounded-2xl mr-2">
+                        <Text className="text-lime-800 text-center font-bold">{active ? "Deactivate" : "Activate"}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity onPress={() => deleteImage(image)} className={`flex-1 bg-red-50 py-3 rounded-2xl ${image?.isactive != null ? "ml-2" : ""}`}>
                       <Text className="text-red-600 text-center font-bold">Delete</Text>
                     </TouchableOpacity>
                   </View>
@@ -279,10 +303,21 @@ const KitchenImagesScreen = ({ navigation }) => {
             <Text className="text-xl font-extrabold text-stone-900 mb-4">Add Kitchen Image</Text>
             <View className="bg-white rounded-3xl p-4 border border-orange-100">
               <Text className="text-xs font-bold text-stone-600 mb-1">Image Type</Text>
-              <View className="bg-orange-50 rounded-2xl mb-3">
-                <Picker selectedValue={form.imagetype} onValueChange={(value) => setForm((prev) => ({ ...prev, imagetype: value }))}>
-                  {imageTypes.map((type) => <Picker.Item key={type} label={type} value={type} />)}
-                </Picker>
+              {/* QA PARTNER-004: buttons instead of the native Picker, whose text was
+                  white on this light background when the phone is in dark mode. */}
+              <View className="flex-row flex-wrap mb-3">
+                {imageTypes.map((type) => {
+                  const selected = form.imagetype === type;
+                  return (
+                    <TouchableOpacity
+                      key={type}
+                      onPress={() => setForm((prev) => ({ ...prev, imagetype: type }))}
+                      className={`px-4 py-2 rounded-full border mr-2 mb-2 ${selected ? "bg-orange-500 border-orange-500" : "bg-orange-50 border-orange-200"}`}
+                    >
+                      <Text className={`font-bold capitalize ${selected ? "text-white" : "text-stone-700"}`}>{type}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
               <TextInput
                 value={form.imagedesc}

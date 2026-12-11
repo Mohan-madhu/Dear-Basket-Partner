@@ -1063,10 +1063,23 @@ export default function PartnerLanding() {
 
       console.log("USERDATA", USER);
 
+      // QA PARTNER-010: one failing source no longer empties the whole list. When the
+      // grocery/milk call fails, the kitchen pickups are still shown, and the
+      // error is still reported in the red banner. Use the partner-scoped
+      // endpoint so the app never downloads all customers' orders.
       log("Fetching server-scoped partner orders and DearKitchen orders");
+      const partialErrors = [];
       const [res, kitchenOrdersRes] = await Promise.all([
-        API.GET("ProductOrder/partner/current"),
-        API.GET(`DearKitchen/Orders?mappedpartnerid=${encodeURIComponent(USER || "")}`),
+        API.GET("ProductOrder/partner/current").catch((error) => {
+          log("Unable to load grocery and milk orders:", error);
+          partialErrors.push(`Grocery & milk orders: ${error?.message || "failed to load"}`);
+          return { Response: [] };
+        }),
+        API.GET(`DearKitchen/Orders?mappedpartnerid=${encodeURIComponent(USER || "")}`).catch((error) => {
+          log("Unable to load kitchen orders:", error);
+          partialErrors.push(`Kitchen orders: ${error?.message || "failed to load"}`);
+          return { Response: [] };
+        }),
       ]);
 
       var responsebeforefilter = Array.isArray(res?.Response) ? res.Response : [];
@@ -1168,6 +1181,9 @@ export default function PartnerLanding() {
       // ---------- END SORTING LOGIC ----------
 
       setOrders(sortedData || []);
+      if (partialErrors.length > 0) {
+        setOrdersError(partialErrors.join("\n"));
+      }
     } catch (error) {
       log("Error fetching orders:", error);
       setOrdersError(error?.message || 'Unable to load latest orders');
@@ -1994,7 +2010,11 @@ export default function PartnerLanding() {
 
     // Special Milk Delivery Actions
     const MilkDeliveryActions = () => {
-      if (order?.isdailymilkuser !== 3 || ROLE !== 'ADMIN') {
+      // QA PARTNER-009: delivery partners (ROLE "PARTNER") deliver the milk, but the
+      // button was ADMIN-only, so no partner could ever mark a delivery. Deliver is
+      // now shown to both; Cancel stays ADMIN-only.
+      const canDeliverMilk = ROLE === 'ADMIN' || ROLE === 'PARTNER';
+      if (order?.isdailymilkuser !== 3 || !canDeliverMilk) {
         return null;
       }
 
@@ -2014,13 +2034,15 @@ export default function PartnerLanding() {
             <Text className="text-white text-base font-semibold ml-2">Deliver Milk</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => setShowCancelModal(true)}
-            className="flex-1 bg-red-500 py-3 px-4 rounded-xl flex-row items-center justify-center"
-          >
-            <Icon name="cancel" size={20} color="white" />
-            <Text className="text-white text-base font-semibold ml-2">Cancel</Text>
-          </TouchableOpacity>
+          {ROLE === 'ADMIN' ? (
+            <TouchableOpacity
+              onPress={() => setShowCancelModal(true)}
+              className="flex-1 bg-red-500 py-3 px-4 rounded-xl flex-row items-center justify-center"
+            >
+              <Icon name="cancel" size={20} color="white" />
+              <Text className="text-white text-base font-semibold ml-2">Cancel</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       );
     };

@@ -1007,7 +1007,9 @@ export default function QRUserOrders() {
 
         // Special Milk Delivery Actions
         const MilkDeliveryActions = () => {
-            if (order?.isdailymilkuser !== 3 || ROLE !== 'ADMIN') {
+            // QA PARTNER-009: see PartnerLanding.js. Deliver for ADMIN and PARTNER; Cancel ADMIN-only.
+            const canDeliverMilk = ROLE === 'ADMIN' || ROLE === 'PARTNER';
+            if (order?.isdailymilkuser !== 3 || !canDeliverMilk) {
                 return null;
             }
 
@@ -1036,22 +1038,24 @@ export default function QRUserOrders() {
                         <Text className="text-white text-base font-semibold ml-2">Deliver Milk</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                        onPress={() => setShowCancelModal(true)}
-                        style={{
-                            flex: 1,
-                            backgroundColor: '#ef4444',
-                            paddingVertical: 12,
-                            paddingHorizontal: 16,
-                            borderRadius: 12,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}
-                    >
-                        <Icon name="cancel" size={20} color="white" />
-                        <Text className="text-white text-base font-semibold ml-2">Cancel</Text>
-                    </TouchableOpacity>
+                    {ROLE === 'ADMIN' ? (
+                        <TouchableOpacity
+                            onPress={() => setShowCancelModal(true)}
+                            style={{
+                                flex: 1,
+                                backgroundColor: '#ef4444',
+                                paddingVertical: 12,
+                                paddingHorizontal: 16,
+                                borderRadius: 12,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                            }}
+                        >
+                            <Icon name="cancel" size={20} color="white" />
+                            <Text className="text-white text-base font-semibold ml-2">Cancel</Text>
+                        </TouchableOpacity>
+                    ) : null}
                 </View>
             );
         };
