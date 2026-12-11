@@ -67,8 +67,10 @@ export const getKitchenForPartner = async (partnerUserId) => {
   const kitchensRes = await DearKitchenAPI.GET("Kitchens");
   const kitchens = Array.isArray(kitchensRes?.Response) ? kitchensRes.Response : [];
 
-  return kitchens.find(
-    (row) => String(row?.partneruserid || "") === String(partnerUserId || "")
+  return kitchens.find((row) =>
+    String(row?.partneruserid || "") === String(partnerUserId || "") &&
+    Number(row?.isactive ?? 1) === 1 &&
+    Number(row?.isapproved ?? 1) === 1
   ) || null;
 };
 

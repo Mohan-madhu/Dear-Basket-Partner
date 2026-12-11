@@ -446,30 +446,8 @@ export default function PartnerPayoutApplications({
         payoutapplicationkitchenorderids: kitchenOrderIds.join(','),
         rcu: resolvedPartnerId,
       };
-      const response = await API.POST('PartnerPayoutApplication', payload);
-      const createdApplication = getCreatedApplication(response);
-      const applicationId =
-        createdApplication?.payoutapplicationid ||
-        createdApplication?.payputapplicationid ||
-        createdApplication?.id ||
-        null;
+      await API.POST('PartnerPayoutApplication', payload);
 
-      if (kitchenOrderIds.length) {
-        await Promise.all(
-          kitchenOrderIds.map((orderid) =>
-            API.PUT('DearKitchen/Orders', {
-              orderid,
-              partnerpayoutapplicationid: applicationId || 'Applied',
-              partnerpayoutapplicationstatus: 'Applied',
-              partnerpayoutpaid: '0',
-              luu: resolvedPartnerId,
-            }).catch((error) => {
-              console.log('Kitchen payout order update failed', orderid, error);
-              return null;
-            })
-          )
-        );
-      }
       setShowRequestModal(false);
       await loadAll(false);
       setOrders((prev) =>
@@ -575,11 +553,7 @@ export default function PartnerPayoutApplications({
           text: 'Logout',
           style: 'destructive',
           onPress: async () => {
-            await Storage.removeData('USER');
-            await Storage.removeData('USERID');
-            await Storage.removeData('ROLE');
-            await Storage.removeData('DATA');
-            await Storage.removeData('ACCESS_TOKEN');
+            await Storage.clearPartnerSession();
             resetToLogin(navigation);
           },
         },

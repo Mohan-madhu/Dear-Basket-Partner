@@ -68,11 +68,19 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
     timer = setTimeout(() => controller?.abort(), timeout);
     const response = await fetch(url, requestOptions);
     const raw = await response.text();
+    const contentType = response.headers?.get?.("content-type") || "";
     let data = null;
-    try {
-      data = raw ? JSON.parse(raw) : null;
-    } catch (_) {
-      throw new Error(response.ok ? "Server returned an invalid response." : `API request failed (${response.status}).`);
+    if (raw && /application\/json|\+json/i.test(contentType)) {
+      try {
+        data = JSON.parse(raw);
+      } catch (_) {
+        throw new Error(response.ok ? "Server returned an invalid response." : `API request failed (${response.status}).`);
+      }
+    } else if (raw && !response.ok) {
+      const plainText = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      throw new Error(plainText || `API request failed (${response.status}).`);
+    } else if (raw) {
+      throw new Error("Server returned an invalid response.");
     }
 
     if (!response.ok) {

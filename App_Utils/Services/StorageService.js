@@ -29,6 +29,21 @@ const Storage= {
     }
   },
 
+  async clearPartnerSession() {
+    try {
+      await AsyncStorage.multiRemove([
+        "USER",
+        "USERID",
+        "ROLE",
+        "DATA",
+        "ACCESS_TOKEN",
+      ]);
+    } catch (error) {
+      console.error("Error clearing partner session:", error);
+      throw error;
+    }
+  },
+
   async removeDataByPrefixes(prefixes = []) {
     try {
       const normalizedPrefixes = prefixes.filter(Boolean).map(String);

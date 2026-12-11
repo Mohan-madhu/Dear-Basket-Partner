@@ -1063,19 +1063,13 @@ export default function PartnerLanding() {
 
       console.log("USERDATA", USER);
 
-      log("Fetching orders from product and DearKitchen endpoints");
-      const [res, kitchenOrdersRes, usersRes] = await Promise.all([
-        API.GET("ProductOrder/pending_orders_with_dailymilk  "),
+      log("Fetching server-scoped partner orders and DearKitchen orders");
+      const [res, kitchenOrdersRes] = await Promise.all([
+        API.GET("ProductOrder/partner/current"),
         API.GET(`DearKitchen/Orders?mappedpartnerid=${encodeURIComponent(USER || "")}`),
-        API.GET("User").catch((error) => {
-          log("Unable to load users for milk route mapping:", error);
-          return { Response: [] };
-        }),
       ]);
 
       var responsebeforefilter = Array.isArray(res?.Response) ? res.Response : [];
-      const users = Array.isArray(usersRes?.Response) ? usersRes.Response : [];
-      const userByIdMap = buildUserByIdMap(users);
       const kitchenOrders = Array.isArray(kitchenOrdersRes?.Response)
         ? kitchenOrdersRes.Response
           .filter((order) => {
@@ -1085,57 +1079,32 @@ export default function PartnerLanding() {
             const cancelled = Number(order?.ordercancelled || 0) === 1 || ["cancelled", "rejected"].includes(normalizedStatus);
             const delivered = Number(order?.orderdelivered || 0) === 1 || normalizedStatus === "delivered";
             if (cancelled || delivered) return false;
-            return (
-              (!assignedPartner && (normalizedStatus === "ready" || normalizedStatus === "ready for pickup")) ||
-              (assignedPartner === USER && ["assigned", "picked", "picked up"].includes(normalizedStatus))
-            );
+            return assignedPartner === USER;
           })
           .map(normalizeKitchenDeliveryOrder)
         : [];
       var apiresponse = []
 
-      if (data?.usertype === "ADMIN") {
-        console.log("ADMIN ACCESS - ALL ORDERS VISIBLE");
-        apiresponse = [...responsebeforefilter, ...kitchenOrders];
-      } else {
+      {
         const productOrders = responsebeforefilter.filter((order) => {
           const normalizedStatus = String(order?.orderstatus || '').trim().toLowerCase();
-          const orderType = Number(order?.isdailymilkuser || 0);
-          const effectiveMappedPartnerId = getEffectiveMappedPartnerId(order, userByIdMap);
-          const assignedPartnerId = String(order?.orderoutofdeliveryby || '').trim();
-          const assignedByAdminPlaceholder = assignedPartnerId.toLowerCase().startsWith('admin');
           const cancelled =
             Number(order?.ordercancelled || 0) === 1 ||
             normalizedStatus === 'cancelled' ||
             isDailyMilkOrderCancelled(order);
           const delivered = Number(order?.orderdelivered || 0) === 1 || normalizedStatus === 'delivered';
-          const readyForDelivery =
-            Number(order?.orderpacked || 0) === 1 ||
-            (orderType === 2 && Number(order?.orderplaced || 0) === 1);
-          const isOpenFastDelivery = orderType === 0 && !assignedPartnerId;
-          const isMappedToPartner = effectiveMappedPartnerId === USER;
-          const isAssignedToPartner = assignedPartnerId === USER;
-          const isOpenDemoMilk =
-            orderType === 2 &&
-            (!assignedPartnerId || assignedByAdminPlaceholder);
 
           return (
             !cancelled &&
             !delivered &&
-            readyForDelivery &&
-            (
-              isOpenFastDelivery ||
-              isOpenDemoMilk ||
-              isMappedToPartner ||
-              isAssignedToPartner
-            )
+            String(order?.mappedpartnerid || '').trim() === USER
           );
         });
         apiresponse = [...productOrders, ...kitchenOrders];
       }
 
 
-      const userMilkSlotMap = buildUserMilkSlotMap(users, responsebeforefilter);
+      const userMilkSlotMap = new Map();
 
       const updatedData = apiresponse.map(order => {
         let type = '';
@@ -1160,14 +1129,10 @@ export default function PartnerLanding() {
             type = 'Unknown';
         }
 
-        const isDemoDailyMilk = Number(order?.isdailymilkuser || 0) === 2;
-        const effectiveMappedPartnerId = isDemoDailyMilk
-          ? ''
-          : getEffectiveMappedPartnerId(order, userByIdMap);
         return applyUserMilkSlotToOrder({
           ...order,
           type,
-          mappedpartnerid: order?.mappedpartnerid || effectiveMappedPartnerId || order?.mappedpartnerid,
+          mappedpartnerid: order?.mappedpartnerid,
         }, userMilkSlotMap);
       });
 
@@ -1237,11 +1202,7 @@ export default function PartnerLanding() {
         {
           text: "Logout",
           onPress: async () => {
-            await Storage.removeData("USER");
-            await Storage.removeData("USERID");
-            await Storage.removeData("ROLE");
-            await Storage.removeData("DATA");
-            await Storage.removeData("ACCESS_TOKEN");
+            await Storage.clearPartnerSession();
             resetToLogin(navigation);
           },
           style: "destructive"
@@ -1347,7 +1308,9 @@ export default function PartnerLanding() {
     setSearchCategory('all');
   };
 
-  const showOrders = online && timingChosen;
+  // Assigned orders remain visible while offline; availability only controls
+  // receiving new work, not viewing the partner's existing assignments.
+  const showOrders = true;
 
   useEffect(() => {
     fetchOrders({ showSpinner: true });
@@ -1482,6 +1445,8 @@ export default function PartnerLanding() {
     const [expanded, setExpanded] = useState(false);
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [showMilkDeliveryModal, setShowMilkDeliveryModal] = useState(false);
+    const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+    const statusUpdateLock = useRef(false);
     const [cancelReason, setCancelReason] = useState('');
 
     const style = getOrderColor(order?.type);
@@ -1618,12 +1583,19 @@ export default function PartnerLanding() {
 
     const updateOrderStatus = async (newStatus) => {
       if (!newStatus) return;
+      if (statusUpdateLock.current) return;
 
       try {
-        setGlobalLoading(true, `Updating order to ${newStatus}...`);
-
         const USERDATA = await Storage.getData("DATA");
-        const USER = USERDATA?.transid;
+        const USER = String(USERDATA?.transid || '').trim();
+        if (!USER) {
+          Alert.alert('Session expired', 'Please sign in again before updating an order.');
+          return;
+        }
+
+        statusUpdateLock.current = true;
+        setIsUpdatingStatus(true);
+        setGlobalLoading(true, `Updating order to ${newStatus}...`);
 
         if (isKitchenOrder(order)) {
           const kitchenStatus =
@@ -1721,6 +1693,8 @@ export default function PartnerLanding() {
         }
       } finally {
         setGlobalLoading(false);
+        statusUpdateLock.current = false;
+        setIsUpdatingStatus(false);
       }
     };
 
@@ -2053,7 +2027,7 @@ export default function PartnerLanding() {
 
     // Regular Admin Actions for non-milk orders
     const AdminActions = () => {
-      if (ROLE !== 'ADMIN' || order?.isdailymilkuser === 3) {
+      if (!['ADMIN', 'PARTNER'].includes(ROLE) || order?.isdailymilkuser === 3) {
         return null;
       }
 
@@ -2075,8 +2049,16 @@ export default function PartnerLanding() {
         <View className="flex-row mt-3 gap-2">
           {buttonConfig && (
             <TouchableOpacity
-              onPress={() => updateOrderStatus(nextStatus)}
-              className={`flex-1 py-3 px-4 rounded-xl flex-row items-center justify-center ${buttonConfig.bgClass}`}
+              disabled={isUpdatingStatus}
+              onPress={() => Alert.alert(
+                'Confirm status change',
+                `Change this order to ${nextStatus}?`,
+                [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Confirm', onPress: () => updateOrderStatus(nextStatus) },
+                ]
+              )}
+              className={`flex-1 py-3 px-4 rounded-xl flex-row items-center justify-center ${buttonConfig.bgClass} ${isUpdatingStatus ? 'opacity-50' : ''}`}
             >
               <Icon name={buttonConfig.icon} size={20} color="white" />
               <Text className="text-white text-sm font-semibold ml-2">{buttonConfig.text}</Text>

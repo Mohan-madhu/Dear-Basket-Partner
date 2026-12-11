@@ -18,7 +18,7 @@ const normalize = (value) => value === null || value === undefined ? '' : String
 
 const FIELD_CONFIG = [
   { key: 'name', label: 'Full Name', icon: 'person-outline', required: true },
-  { key: 'mobile', label: 'Mobile Number', icon: 'call-outline', keyboardType: 'phone-pad', maxLength: 10, required: true },
+  { key: 'mobile', label: 'Mobile Number (login ID)', icon: 'call-outline', keyboardType: 'phone-pad', maxLength: 10, required: true, editable: false },
   { key: 'dob', label: 'Date of Birth', icon: 'calendar-outline', placeholder: 'YYYY-MM-DD' },
   { key: 'deliveryaddress', label: 'Address', icon: 'home-outline', multiline: true, required: true },
   { key: 'deliverycity', label: 'City', icon: 'business-outline' },
@@ -108,7 +108,6 @@ export default function PartnerProfileScreen({ navigation }) {
     const payload = {
       userid: partnerId,
       name: form.name.trim(),
-      mobile: form.mobile.trim(),
       dob: form.dob.trim() || null,
       deliveryaddress: form.deliveryaddress.trim(),
       address: form.deliveryaddress.trim(),
@@ -188,6 +187,7 @@ export default function PartnerProfileScreen({ navigation }) {
                 <TextInput
                   value={form[field.key]}
                   onChangeText={(value) => setField(field.key, value)}
+                  editable={field.editable !== false}
                   placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}`}
                   placeholderTextColor="#9CA3AF"
                   keyboardType={field.keyboardType || 'default'}
@@ -204,7 +204,7 @@ export default function PartnerProfileScreen({ navigation }) {
           <View className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4 flex-row items-start">
             <Ionicons name="shield-checkmark-outline" size={18} color="#B45309" />
             <Text className="flex-1 text-xs text-amber-800 ml-2">
-              Password, role, partner ID, and account status cannot be changed here.
+              Mobile login ID, password, role, partner ID, and account status cannot be changed here.
             </Text>
           </View>
 

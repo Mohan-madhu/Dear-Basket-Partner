@@ -5,7 +5,6 @@ import "../global.css";
 import Splash from "../App/Screens/Common/Splash";
 
 import PartnerLanding4 from "../App/PartnerApp/Screens/PartnerLanding";
-import HotelRegistration1 from "../App/PartnerApp/Screens/HotelSignUp";
 import QRScannerScreen from "../App/PartnerApp/Screens/QRScreen";
 import QRUserOrders from "../App/PartnerApp/Screens/QRUserOrders";
 import ManualInputScreen from "../App/PartnerApp/Screens/ManualInputScreen";
@@ -38,7 +37,6 @@ const StackNavigator = () => {
       <Stack.Screen name="QRScanner" component={QRScannerScreen} />
       <Stack.Screen name="QRUserOrders" component={QRUserOrders} />
       <Stack.Screen name="ManualInput" component={ManualInputScreen} />
-      <Stack.Screen name="HotelRegistration1" component={HotelRegistration1} />
 
       <Stack.Screen
         name="DailyMilkActiveBookingScreen"

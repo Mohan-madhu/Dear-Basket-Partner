@@ -725,6 +725,8 @@ export default function QRUserOrders() {
         const [expanded, setExpanded] = useState(false);
         const [showCancelModal, setShowCancelModal] = useState(false);
         const [showMilkDeliveryModal, setShowMilkDeliveryModal] = useState(false);
+        const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+        const statusUpdateLock = useRef(false);
         const [cancelReason, setCancelReason] = useState('');
 
         const style = getOrderColor(order?.type);
@@ -832,12 +834,15 @@ export default function QRUserOrders() {
 
         const updateOrderStatus = async (newStatus) => {
             if (!newStatus) return;
+            if (statusUpdateLock.current) return;
             if (!USER || USER === 'PARTNER USER NOT FOUND') {
                 Alert.alert('Session expired', 'Please sign in again before updating an order.');
                 return;
             }
 
             try {
+                statusUpdateLock.current = true;
+                setIsUpdatingStatus(true);
                 setGlobalLoading(true, `Updating order to ${newStatus}...`);
 
                 let endpoint = '';
@@ -880,6 +885,8 @@ export default function QRUserOrders() {
                 Alert.alert("Error", "Failed to update order status");
             } finally {
                 setGlobalLoading(false);
+                statusUpdateLock.current = false;
+                setIsUpdatingStatus(false);
             }
         };
 
@@ -1051,7 +1058,7 @@ export default function QRUserOrders() {
 
         // Regular Admin Actions for non-milk orders
         const AdminActions = () => {
-            if (ROLE !== 'ADMIN' || order?.isdailymilkuser === 3) {
+            if (!['ADMIN', 'PARTNER'].includes(ROLE) || order?.isdailymilkuser === 3) {
                 return null;
             }
 
@@ -1068,6 +1075,7 @@ export default function QRUserOrders() {
                 <View className="flex-row mt-3" style={{ gap: 8 }}>
                     {buttonConfig && (
                         <TouchableOpacity
+                            disabled={isUpdatingStatus}
                             onPress={() => Alert.alert(
                                 'Confirm status change',
                                 `Change this order to ${nextStatus}?`,
@@ -1076,6 +1084,7 @@ export default function QRUserOrders() {
                             style={{
                                 flex: 1,
                                 backgroundColor: buttonConfig.color,
+                                opacity: isUpdatingStatus ? 0.5 : 1,
                                 paddingVertical: 12,
                                 paddingHorizontal: 16,
                                 borderRadius: 12,

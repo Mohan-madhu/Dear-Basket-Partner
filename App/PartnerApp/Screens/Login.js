@@ -64,48 +64,55 @@ export default function LoginScreen({ navigation }) {
       };
 
       var res = await API.POST("Login", payload);
-      if (res.Message.toLowerCase() === "login successful") {
-        if (!res.accessToken || !res.Response?.[0]) {
-          throw new Error("Login response did not include a secure access token.");
-        }
-        dispatch(clearCart());
-        await Storage.storeData("ACCESS_TOKEN", res.accessToken);
-        await Storage.storeData("USER", res.Response[0].name);
-        await Storage.storeData("USERID", res.Response[0].transid);
-        await Storage.storeData("ROLE", res.Response[0].usertype);
-        await Storage.storeData("DATA", res.Response[0]);
+        const message = String(res?.Message || "");
+        const loggedInUser = res?.Response?.[0];
+        if (message.toLowerCase() === "login successful") {
+          if (!res?.accessToken || !loggedInUser) {
+            throw new Error("Login response did not include a secure access token.");
+          }
+          dispatch(clearCart());
+          // The Kitchen lookup uses the authenticated API client. Keep only
+          // the token until the role and Kitchen mapping have been validated.
+          await Storage.storeData("ACCESS_TOKEN", res.accessToken);
+          const saveValidatedSession = async () => {
+            await Storage.storeData("USER", loggedInUser.name);
+            await Storage.storeData("USERID", loggedInUser.transid);
+            await Storage.storeData("ROLE", loggedInUser.usertype);
+            await Storage.storeData("DATA", loggedInUser);
+          };
 
-
-        // navigation.replace("Main");
-
-        switch (res.Response[0].usertype.toUpperCase()) {
-          case "ADMIN":
+          switch (String(loggedInUser?.usertype || "").toUpperCase()) {
+            case "ADMIN":
+              await saveValidatedSession();
             await Storage.removeData("DEARKITCHEN_PARTNER");
             await Storage.removeData("DEARKITCHEN_KITCHEN");
             Toaster.successtop(res.Message);
             navigation.replace("PartnerLanding4");
             break;
-          case "PARTNER":
+            case "PARTNER":
+              await saveValidatedSession();
             await Storage.removeData("DEARKITCHEN_PARTNER");
             await Storage.removeData("DEARKITCHEN_KITCHEN");
             Toaster.successtop(res.Message);
             navigation.replace("PartnerLanding4");
             break;
-          case "KITCHENPARTNER": {
-            const kitchen = await getKitchenForPartner(res.Response[0].transid);
-            if (!kitchen) {
-              await Promise.all([
+            case "KITCHENPARTNER": {
+              const kitchen = await getKitchenForPartner(loggedInUser.transid);
+              if (!kitchen) {
+                await Promise.all([
                 Storage.removeData("USER"),
                 Storage.removeData("USERID"),
                 Storage.removeData("ROLE"),
                 Storage.removeData("DATA"),
-                Storage.removeData("ACCESS_TOKEN"),
-              ]);
+                  Storage.removeData("ACCESS_TOKEN"),
+                  Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
+                ]);
               Toaster.errortop("No kitchen is mapped to this kitchen partner account.");
               navigation.replace("Login");
               break;
-            }
-            await Storage.storeData("DEARKITCHEN_PARTNER", res.Response[0]);
+              }
+              await saveValidatedSession();
+              await Storage.storeData("DEARKITCHEN_PARTNER", loggedInUser);
             await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
             Toaster.successtop(res.Message);
             navigation.replace("DearKitchen");
@@ -117,14 +124,15 @@ export default function LoginScreen({ navigation }) {
               Storage.removeData("USERID"),
               Storage.removeData("ROLE"),
               Storage.removeData("DATA"),
-              Storage.removeData("ACCESS_TOKEN"),
+                Storage.removeData("ACCESS_TOKEN"),
+                Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
             ]);
             Toaster.errortop("Unrecognized role, please login again.");
             navigation.replace("Login");
             break;  
         }
       } else {
-        Toaster.errortop(res.Message);
+        Toaster.errortop(message || "Login failed. Please try again.");
         setTimeout(() => passwordRef.current?.focus(), 0);
       }
     } catch (err) {
