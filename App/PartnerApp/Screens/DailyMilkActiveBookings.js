@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
     View,
     Text,
@@ -12,7 +12,8 @@ import {
     RefreshControl
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import { useNavigation } from '@react-navigation/native';
+import { loadPartnerMilk, getPaymentSummary, getPaymentStatus, collectionTotals, money } from '../../../App_Utils/Utils/milkCollections';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { API } from '../../../App_Utils/Services/APIService';
 import { useLoading } from '../../../App_Utils/Contexts/LoadingContext';
 import Storage from '../../../App_Utils/Services/StorageService';
@@ -23,7 +24,7 @@ const DailyMilkActiveBookings = () => {
     const { setLoading } = useLoading();
     const [bookings, setBookings] = useState([]);
     const [refreshing, setRefreshing] = useState(false);
-    const [partnerID, setPartnerID] = useState(null);
+    const requestId = useRef(0);
 
     const [selectedFilter, setSelectedFilter] = useState('active');
     const [searchQuery, setSearchQuery] = useState('');
@@ -39,40 +40,14 @@ const DailyMilkActiveBookings = () => {
         { key: 'pending', label: 'Pending Payment' },
     ];
 
-    const toAmount = (value) => {
-        const amount = Number(value);
-        return Number.isFinite(amount) ? amount : 0;
-    };
-
-    const getDeliveredValue = (booking) => {
-        if (booking?.received_fullamount !== undefined && booking?.received_fullamount !== null && booking?.received_fullamount !== "") {
-            return toAmount(booking.received_fullamount);
-        }
-        return toAmount(booking?.received_baseamount) + toAmount(booking?.received_extraamount);
-    };
-
-    const getPaymentSummary = (booking) => {
-        const payable = getDeliveredValue(booking);
-        const paid = toAmount(booking?.paidamount);
-        const pending = Math.max(payable - paid, 0);
-        return { payable, paid, pending };
-    };
-
     // Fetch active bookings from API
-    const getActiveBookingsFromDB = async () => {
+    const getActiveBookingsFromDB = useCallback(async () => {
+        const request = ++requestId.current;
         setLoading(true, "Fetching Active Bookings");
         try {
             const userData = await Storage.getData("DATA");
-            const currentPartnerID = userData?.transid;
-            setPartnerID(currentPartnerID);
-
-            const res = await API.GET("DailyMilkBooking/with-delivery-type");
-            const bookingsData = Array.isArray(res?.Response) ? res.Response : [];
-
-            // Filter by current partner's mappedpartnerid
-            const partnerBookings = currentPartnerID
-                ? bookingsData.filter(b => b.mappedpartnerid === currentPartnerID)
-                : bookingsData;
+            const partnerBookings = await loadPartnerMilk(API, userData?.transid);
+            if (request !== requestId.current) return;
 
             // Sort by booking start date (newest first)
             const sortedBookings = partnerBookings.sort((a, b) =>
@@ -81,17 +56,24 @@ const DailyMilkActiveBookings = () => {
 
             setBookings(sortedBookings);
         } catch (err) {
-            console.error("Error fetching active bookings:", err);
+            if (request !== requestId.current) return;
+            setBookings([]);
             Alert.alert("Error", "Failed to fetch active bookings. Please try again.");
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (request === requestId.current) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
-    };
+    }, [setLoading]);
 
-    useEffect(() => {
+    useFocusEffect(useCallback(() => {
         getActiveBookingsFromDB();
-    }, []);
+        return () => {
+            requestId.current += 1;
+            setLoading(false);
+        };
+    }, [getActiveBookingsFromDB, setLoading]));
 
     const onRefresh = () => {
         setRefreshing(true);
@@ -188,53 +170,8 @@ const DailyMilkActiveBookings = () => {
         };
     };
 
-    // Get delivery status
-    const getDeliveryStatus = (deliveryType) => {
-        const now = new Date();
-        const currentHour = now.getHours();
-
-        switch (deliveryType?.toLowerCase()) {
-            case 'morning':
-                return currentHour < 12 ? 'Morning Delivery Today' : 'Morning Delivery Completed';
-            case 'evening':
-                return currentHour >= 12 ? 'Evening Delivery Today' : 'Evening Delivery Pending';
-            default:
-                return deliveryType || 'Delivery';
-        }
-    };
-
-    // Calculate payable amount from delivered milk value, not booked total
-    const getPaymentStatus = (booking) => {
-        const { payable, paid } = getPaymentSummary(booking);
-
-        if (payable > 0 && paid >= payable - 0.009) {
-            return {
-                text: 'Paid',
-                color: '#10B981',
-                bgColor: '#D1FAE5',
-                amount: `₹${paid}/₹${payable}`,
-                isPaid: true
-            };
-        }
-
-        if (paid === 0) {
-            return {
-                text: 'Not Paid',
-                color: '#EF4444',
-                bgColor: '#FEE2E2',
-                amount: `₹0/₹${payable}`,
-                isPaid: false
-            };
-        }
-
-        return {
-            text: 'Partial Paid',
-            color: '#F59E0B',
-            bgColor: '#FEF3C7',
-            amount: `₹${paid}/₹${payable}`,
-            isPaid: false
-        };
-    };
+    // A scheduled shift is not proof of delivery.
+    const getDeliveryStatus = shift => shift ? shift + ' shift' : 'Shift unavailable';
 
     // Format date
     const formatDate = (dateString) => {
@@ -288,7 +225,7 @@ const DailyMilkActiveBookings = () => {
                 case 'expired':
                     return subscriptionStatus.status === 'expired';
                 case 'pending':
-                    return !paymentStatus.isPaid;
+                    return paymentStatus.hasDue;
                 default:
                     return true;
             }
@@ -570,16 +507,16 @@ const DailyMilkActiveBookings = () => {
                                     </View>
                                     <View className="flex-row justify-between mb-2">
                                         <Text className="text-sm font-medium text-gray-800">Delivered Value</Text>
-                                        <Text className="text-sm text-gray-800">₹{getPaymentSummary(selectedBooking).payable.toFixed(2)}</Text>
+                                        <Text className="text-sm text-gray-800">{money(getPaymentSummary(selectedBooking).payable)}</Text>
                                     </View>
                                     <View className="flex-row justify-between mb-2">
                                         <Text className="text-sm font-medium text-gray-800">Paid Amount</Text>
-                                        <Text className="text-sm text-gray-800">₹{selectedBooking.paidamount || 0}</Text>
+                                        <Text className="text-sm text-gray-800">{money(getPaymentSummary(selectedBooking).paid)}</Text>
                                     </View>
                                     <View className="flex-row justify-between mb-2">
                                         <Text className="text-sm font-medium text-gray-800">Balance</Text>
                                         <Text className="text-sm font-bold text-emerald-600">
-                                            ₹{getPaymentSummary(selectedBooking).pending.toFixed(2)}
+                                            {money(getPaymentSummary(selectedBooking).pending)}
                                         </Text>
                                     </View>
                                     <View className="mt-2">
@@ -667,11 +604,7 @@ const DailyMilkActiveBookings = () => {
                                         </View>
                                         <Text className="text-sm text-gray-700">{deliveryStatus}</Text>
                                     </View>
-                                    <Text className="text-xs text-gray-500">
-                                        {selectedBooking.deliverytype?.toLowerCase() === 'morning'
-                                            ? 'Delivered every morning'
-                                            : 'Delivered every evening'}
-                                    </Text>
+
                                 </View>
                             </View>
                         </ScrollView>
@@ -721,19 +654,13 @@ const DailyMilkActiveBookings = () => {
             return status.status === 'active' || status.status === 'ending-soon';
         }).length;
 
-        const totalRevenue = bookings.reduce((sum, b) => sum + getPaymentSummary(b).payable, 0);
-        const totalPaid = bookings.reduce((sum, b) => sum + getPaymentSummary(b).paid, 0);
-        const pendingPayment = bookings.reduce((sum, b) => sum + getPaymentSummary(b).pending, 0);
-
         const morningDeliveries = bookings.filter(b => b.deliverytype?.toLowerCase() === 'morning').length;
         const eveningDeliveries = bookings.filter(b => b.deliverytype?.toLowerCase() === 'evening').length;
 
         return {
             totalBookings,
             activeBookings,
-            totalRevenue,
-            totalPaid,
-            pendingPayment,
+            ...collectionTotals(bookings),
             morningDeliveries,
             eveningDeliveries
         };
@@ -749,7 +676,7 @@ const DailyMilkActiveBookings = () => {
                             Active Milk Bookings
                         </Text>
                         <Text className="text-xs text-gray-500">
-                            {filteredBookings.length} bookings • ₹{calculateStats.totalRevenue.toLocaleString()} total revenue
+                            {filteredBookings.length} {filteredBookings.length === 1 ? 'booking' : 'bookings'} • {calculateStats.totalRevenue == null ? 'Refresh to check balances' : money(calculateStats.totalRevenue) + ' delivered overall'}
                         </Text>
                     </View>
 
@@ -782,12 +709,12 @@ const DailyMilkActiveBookings = () => {
                         <View className="bg-emerald-50 p-3 rounded-xl flex-1">
                             <View className="flex-row items-center">
                                 <View className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5" />
-                                <Text className="text-xs font-semibold text-gray-600">Revenue</Text>
+                                <Text className="text-xs font-semibold text-gray-600">Delivered</Text>
                             </View>
                             <Text className="text-base font-bold text-emerald-700 mt-1">
-                                ₹{(calculateStats.totalRevenue / 1000).toFixed(1)}k
+                                {money(calculateStats.totalRevenue)}
                             </Text>
-                            <Text className="text-[10px] text-gray-500">{(calculateStats.pendingPayment / 1000).toFixed(1)}k pending</Text>
+                            <Text className="text-[10px] text-gray-500">{money(calculateStats.pendingPayment)} pending</Text>
                         </View>
                     </View>
 
@@ -796,7 +723,7 @@ const DailyMilkActiveBookings = () => {
                         <View className="bg-amber-50 p-3 rounded-xl flex-1">
                             <View className="flex-row items-center">
                                 <View className="w-2 h-2 rounded-full bg-amber-500 mr-1.5" />
-                                <Text className="text-xs font-semibold text-gray-600">Deliveries</Text>
+                                <Text className="text-xs font-semibold text-gray-600">Shifts</Text>
                             </View>
                             <View className="flex-row items-center mt-1">
                                 <View className="flex-1 items-center">
@@ -816,7 +743,7 @@ const DailyMilkActiveBookings = () => {
                                 <Text className="text-xs font-semibold text-gray-600">Collection</Text>
                             </View>
                             <Text className="text-base font-bold text-purple-700 mt-1">
-                                {((calculateStats.totalPaid / calculateStats.totalRevenue) * 100 || 0).toFixed(0)}%
+                                {calculateStats.collection}
                             </Text>
                             <Text className="text-[10px] text-gray-500">paid</Text>
                         </View>
