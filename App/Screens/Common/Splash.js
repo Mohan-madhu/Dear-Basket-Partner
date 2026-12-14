@@ -10,7 +10,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
-import Toaster from "../../../App_Utils/Services/ToastService";
 import Storage from "../../../App_Utils/Services/StorageService";
 import { getKitchenForPartner } from "../../DearKitchen/Services/DearKitchenAPI";
 
@@ -79,45 +78,43 @@ export default function Splash() {
       ]);
       console.log(`Found ROLE=${role}, userdata=${!!user}`);
 
-      if (!role && accessToken && storedKitchenPartner?.transid) {
-        if (!storedKitchen) {
-          const kitchen = await getKitchenForPartner(storedKitchenPartner.transid);
-          if (kitchen) {
-            await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
-          }
+      const accountRole = String(role || "").toUpperCase();
+      const restoringKitchen = !role && storedKitchenPartner?.transid;
+      if (accessToken && (restoringKitchen || accountRole === "KITCHENPARTNER")) {
+        const partner = data?.transid && !restoringKitchen ? data : storedKitchenPartner;
+        if (!partner?.transid) {
+          navigation.replace("Login");
+          return;
         }
-        await Storage.storeData("USER", storedKitchenPartner?.name || storedKitchenPartner?.username || "");
-        await Storage.storeData("USERID", storedKitchenPartner.transid);
-        await Storage.storeData("ROLE", "kitchenpartner");
-        await Storage.storeData("DATA", storedKitchenPartner);
+        const cached = storedKitchen && String(storedKitchen.partneruserid) === String(partner.transid);
+        if (!cached) {
+          const kitchen = await getKitchenForPartner(partner.transid);
+          if (!kitchen) {
+            Alert.alert("Kitchen unavailable", "Contact support to check your kitchen assignment.", [
+              { text: "Sign in", onPress: () => navigation.replace("Login") },
+              { text: "Retry", onPress: CheckAlreadyLoggedIn },
+            ], { cancelable: false });
+            return;
+          }
+          await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
+        }
+        await Storage.storeData("DEARKITCHEN_PARTNER", partner);
+        if (restoringKitchen) {
+          await Storage.storeData("USER", partner.name || partner.username || "");
+          await Storage.storeData("USERID", partner.transid);
+          await Storage.storeData("ROLE", "kitchenpartner");
+          await Storage.storeData("DATA", partner);
+        }
         navigation.replace("DearKitchen");
         return;
       }
 
       if (role && accessToken && (user || data)) {
-        switch (role.toUpperCase()) {
+        switch (accountRole) {
           case "ADMIN":
-            navigation.replace("PartnerLanding4");
-            break;
           case "PARTNER":
             navigation.replace("PartnerLanding4");
             break;
-          case "KITCHENPARTNER": {
-            const partner = storedKitchenPartner || data;
-            if (partner) {
-              await Storage.storeData("DEARKITCHEN_PARTNER", partner);
-            }
-
-            if (!storedKitchen && partner?.transid) {
-              const kitchen = await getKitchenForPartner(partner.transid);
-              if (kitchen) {
-                await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
-              }
-            }
-
-            navigation.replace("DearKitchen");
-            break;
-          }
             case "USER":
             case "DELIVERYPARTNER":
               navigation.replace("Login");
@@ -153,17 +150,16 @@ export default function Splash() {
         navigation.replace("Login");
       }
     } catch (err) {
-      Toaster.errortop("Failed to check login status");
-      console.log(`CheckLoggedStatus error: ${err.message}`);
-      await Promise.all([
-        Storage.removeData("USER"),
-        Storage.removeData("USERID"),
-        Storage.removeData("ROLE"),
-        Storage.removeData("DATA"),
-        Storage.removeData("ACCESS_TOKEN"),
-        Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
-      ]);
-      navigation.replace("Login");
+      if (err?.status === 401) {
+        await Storage.clearPartnerSession();
+        await Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]);
+        navigation.replace("Login");
+        return;
+      }
+      Alert.alert("Couldn’t load your account", "Check your connection and try again.", [
+        { text: "Sign in", onPress: () => navigation.replace("Login") },
+        { text: "Retry", onPress: CheckAlreadyLoggedIn },
+      ], { cancelable: false });
     }
   };
 

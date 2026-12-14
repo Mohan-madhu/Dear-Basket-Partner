@@ -23,12 +23,13 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
   );
 
   const response = await Promise.race([fetch(url, options), timeoutPromise]);
+  if (response.status === 401) {
+    await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+    throw Object.assign(new Error("Session expired. Please sign in again."), { status: 401 });
+  }
   const data = await response.json();
 
   if (!response.ok) {
-    if (response.status === 401) {
-      await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
-    }
     throw new Error(data?.Message || data?.message || data?.error || "API Error");
   }
 
@@ -65,7 +66,8 @@ export const getKitchenForPartner = async (partnerUserId) => {
   if (!partnerUserId) return null;
 
   const kitchensRes = await DearKitchenAPI.GET("Kitchens");
-  const kitchens = Array.isArray(kitchensRes?.Response) ? kitchensRes.Response : [];
+  const kitchens = kitchensRes?.Response ?? kitchensRes;
+  if (!Array.isArray(kitchens)) throw new Error("Unable to verify the kitchen assignment.");
 
   return kitchens.find((row) =>
     String(row?.partneruserid || "") === String(partnerUserId || "") &&

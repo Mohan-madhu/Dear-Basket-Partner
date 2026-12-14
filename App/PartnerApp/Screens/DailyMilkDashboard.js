@@ -196,7 +196,7 @@ const PillFilters = ({ items, selectedFilter, onChange, activeClass, idleClass }
     horizontal
     showsHorizontalScrollIndicator={false}
     className="px-4 pt-2 pb-3"
-    contentContainerStyle={{ paddingRight: 16 }}
+    style={{ flexGrow: 0 }} contentContainerStyle={{ paddingRight: 16, alignItems: "center" }}
   >
     {items.map((item) => {
       const isActive = selectedFilter === item.key;
@@ -218,13 +218,13 @@ const PillFilters = ({ items, selectedFilter, onChange, activeClass, idleClass }
 );
 
 const CompactStatCard = ({ title, value, subValue, icon, tint }) => (
-  <View className="flex-1 bg-white border border-gray-200 rounded-2xl px-3 py-3">
+  <View className="bg-white border border-gray-200 rounded-2xl px-3 py-3">
     <View className="flex-row items-center justify-between mb-2">
-      <Text className="text-[11px] text-gray-500 font-medium">{title}</Text>
+      <Text className="flex-1 text-[11px] text-gray-500 font-medium mr-1" numberOfLines={1}>{title}</Text>
       <Icon name={icon} size={15} color={tint} />
     </View>
-    <Text className="text-base font-bold text-gray-900">{value}</Text>
-    <Text className="text-[11px] text-gray-500 mt-0.5">{subValue}</Text>
+    <Text className="text-base font-bold text-gray-900" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+    <Text className="text-[11px] text-gray-500 mt-0.5" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{subValue}</Text>
   </View>
 );
 
