@@ -361,6 +361,7 @@ const DailyMilkActiveBookings = () => {
                             <Text className="text-xs font-medium"
                                 style={{ color: paymentStatus.color }}>
                                 {paymentStatus.text}: {paymentStatus.amount}
+                                {getPaymentSummary(booking).paid > 0 && !paymentStatus.isPaid ? ' • ' + money(getPaymentSummary(booking).paid) + ' paid' : ''}
                             </Text>
                         </View>
                     </View>
@@ -676,7 +677,7 @@ const DailyMilkActiveBookings = () => {
                             Active Milk Bookings
                         </Text>
                         <Text className="text-xs text-gray-500">
-                            {filteredBookings.length} {filteredBookings.length === 1 ? 'booking' : 'bookings'} • {calculateStats.totalRevenue == null ? 'Refresh to check balances' : money(calculateStats.totalRevenue) + ' delivered overall'}
+                            {filteredBookings.length} {filteredBookings.length === 1 ? 'booking' : 'bookings'} • {calculateStats.totalRevenue == null ? 'Refresh to check balances' : money(calculateStats.totalRevenue) + ' delivered • ' + money(calculateStats.totalRevenue - calculateStats.pendingPayment) + ' paid overall'}
                         </Text>
                     </View>
 

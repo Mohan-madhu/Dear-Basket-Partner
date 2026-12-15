@@ -87,7 +87,9 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
       if (response.status === 401) {
         await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
       }
-      throw new Error(data?.Message || data?.message || data?.error || `API request failed (${response.status}).`);
+      const error = new Error(data?.Message || data?.message || data?.error || `API request failed (${response.status}).`);
+      error.status = response.status;
+      throw error;
     }
 
     return data;
