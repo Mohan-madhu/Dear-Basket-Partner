@@ -688,6 +688,9 @@ const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCr
     const buttonConfig = nextStatus ? getStatusButtonConfig(nextStatus) : null;
     const isCanReturnApplicableMilkOrder = Number(order?.isdailymilkuser) === 3;
     const isFastDeliveryOrder = Number(order?.isdailymilkuser) === 0;
+    const awaitingPayment = !isCanReturnApplicableMilkOrder &&
+      /^(online|razorpay)$/i.test(String(order?.paymentmode || '').trim()) &&
+      !/^paid$/i.test(String(order?.paymentstatus || '').trim());
     const onStatusPress = () => {
       if (nextStatus === 'Delivered' && isCanReturnApplicableMilkOrder) {
         setMilkContainerReturned(1);
@@ -707,7 +710,10 @@ const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCr
     return (
       <View className="mt-2">
         <View className="flex-row">
-          {buttonConfig && (
+          {buttonConfig && awaitingPayment && (
+            <Text className="flex-1 text-amber-800 font-bold">Payment unconfirmed. Refresh before proceeding.</Text>
+          )}
+          {buttonConfig && !awaitingPayment && (
             <TouchableOpacity
               onPress={onStatusPress}
               className={`flex-1 ${buttonConfig.color} py-2 px-2 mx-1 rounded-xl flex-row items-center justify-center`}
