@@ -10,6 +10,8 @@ import {
 } from "react-native";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect } from "@react-navigation/native";
+import { loadPartnerMilk, collectionTotals, money } from "../../../App_Utils/Utils/milkCollections";
 
 import Storage from "../../../App_Utils/Services/StorageService";
 import { API } from "../../../App_Utils/Services/APIService";
@@ -518,6 +520,20 @@ const PartnerFastDeliveryPayoutAnalytics = ({
   const filterDebounceRef = useRef(null);
 
   const partnerId = partnerid || partnerProfile?.transid || "";
+  const [milk, setMilk] = useState(null);
+  const [milkRefresh, setMilkRefresh] = useState(0);
+  useFocusEffect(useCallback(() => {
+    let current = true;
+    setMilk(null);
+    if (partnerId) {
+      loadPartnerMilk(API, partnerId).then(rows => {
+        if (current) setMilk(collectionTotals(rows));
+      }).catch(() => {
+        if (current) setMilk({ totalRevenue: null });
+      });
+    }
+    return () => { current = false; };
+  }, [partnerId, milkRefresh]));
   const partnerName =
     partnername || partnerProfile?.name || partnerProfile?.username || "Partner";
 
@@ -678,6 +694,7 @@ const PartnerFastDeliveryPayoutAnalytics = ({
   }, [fetchAnalytics, filterType, partnerId]);
 
   const onRefresh = useCallback(async () => {
+    setMilkRefresh(value => value + 1);
     setRefreshing(true);
     await fetchAnalytics(false);
   }, [fetchAnalytics]);
@@ -789,9 +806,20 @@ const PartnerFastDeliveryPayoutAnalytics = ({
         }
       >
       <View className="h-[88px]" />
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => navigation.navigate('DailyMilkActiveBookingScreen')}
+        className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 mb-3">
+        <Text className="text-sm font-bold text-blue-900">Milk payments · All assigned bookings  ›</Text>
+        <Text className="text-base font-bold text-blue-900 mt-1">
+          {!milk ? "Checking payments…" : milk.totalRevenue == null ? "Balance unavailable" :
+            money(milk.totalRevenue - milk.pendingPayment) + " paid  •  " + money(milk.pendingPayment) + " due"}
+        </Text>
+        <Text className="text-xs text-blue-800 mt-1">Customer payments are separate from your delivery earnings.</Text>
+      </TouchableOpacity>
       <View className="bg-emerald-50 rounded-[18px] border border-emerald-200 p-3.5 mb-3.5">
         <Text className="text-xs text-emerald-700 font-extrabold">
-          Per delivered order
+          Per fast delivery order
         </Text>
         <Text className="text-[26px] text-emerald-900 font-black mt-1">
           {formatCurrency(FAST_DELIVERY_PARTNER_PAYOUT_PER_ORDER)}

@@ -24,6 +24,7 @@
       "edgeToEdgeEnabled": true,
       "package": "com.panda.dearbasketpartner"
     },
+    "plugins": ["./plugins/withReleaseSigning"],
     "web": {
       "bundler": "metro",
       "favicon": "./assets/favicon.png"

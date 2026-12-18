@@ -1,3 +1,4 @@
+import { canFulfill } from "../../../App_Utils/Utils/fulfillment";
 import React, { useCallback, useMemo, useState } from "react";
 import { Alert, ActivityIndicator, Linking, RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -469,7 +470,9 @@ const MyKitchenOrdersScreen = ({ navigation }) => {
                   <Text className="text-base font-extrabold text-stone-900">₹{Number(fullOrder?.totalamount || 0)}</Text>
                 </View>
 
-                {nextStatus ? (
+                {nextStatus && !canFulfill(fullOrder) ? (
+                  <Text className="text-amber-800 font-bold mt-3">Payment unconfirmed. Refresh before preparing this order.</Text>
+                ) : nextStatus ? (
                   <TouchableOpacity
                     onPress={(event) => {
                       event.stopPropagation?.();
@@ -597,7 +600,7 @@ const MyKitchenOrdersScreen = ({ navigation }) => {
                       <Text className="text-sm font-extrabold text-stone-900">Payment Details</Text>
                       <View className="bg-green-50 border border-green-200 rounded-full px-2.5 py-1">
                         <Text className="text-[10px] font-extrabold text-green-700">
-                          {fullOrder?.paymentmode || "COD"} • {fullOrder?.paymentstatus || "Pending"}
+                          {fullOrder?.paymentmode || "Unknown"} • {fullOrder?.paymentstatus || "Pending"}
                         </Text>
                       </View>
                     </View>

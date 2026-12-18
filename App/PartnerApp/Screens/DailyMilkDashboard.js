@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { View, Text, TouchableOpacity, Alert, ScrollView } from "react-native";
+import { loadDashboard } from "../../../App_Utils/Utils/partnerMilkDashboard";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import { isDailyMilkCancelled } from "../../../App_Utils/Utils/dailyMilkCancellation";
 import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
@@ -48,6 +49,7 @@ const getTotalQty = (row) => {
 };
 
 const getUnitPrice = (row) => {
+  if (row.unitPrice != null) return row.unitPrice;
   const regularQty = getRegularQty(row);
   const amount = toNumber(row?.amount);
   return regularQty > 0 ? amount / regularQty : 0;
@@ -64,6 +66,7 @@ const getQtyByFilter = (row, filterType) => {
 };
 
 const getAmountByFilter = (row, filterType) => {
+  if (isCancelledRow(row) && filterType !== "cancelled") return 0;
   if (filterType === "pregnancy") return 0;
   if (filterType === "all") {
     return getUnitPrice(row) * (getRegularQty(row) + getExtraQty(row));
@@ -196,7 +199,7 @@ const PillFilters = ({ items, selectedFilter, onChange, activeClass, idleClass }
     horizontal
     showsHorizontalScrollIndicator={false}
     className="px-4 pt-2 pb-3"
-    contentContainerStyle={{ paddingRight: 16 }}
+    style={{ flexGrow: 0 }} contentContainerStyle={{ paddingRight: 16, alignItems: "center" }}
   >
     {items.map((item) => {
       const isActive = selectedFilter === item.key;
@@ -218,13 +221,13 @@ const PillFilters = ({ items, selectedFilter, onChange, activeClass, idleClass }
 );
 
 const CompactStatCard = ({ title, value, subValue, icon, tint }) => (
-  <View className="flex-1 bg-white border border-gray-200 rounded-2xl px-3 py-3">
+  <View className="bg-white border border-gray-200 rounded-2xl px-3 py-3">
     <View className="flex-row items-center justify-between mb-2">
-      <Text className="text-[11px] text-gray-500 font-medium">{title}</Text>
+      <Text className="flex-1 text-[11px] text-gray-500 font-medium mr-1" numberOfLines={1}>{title}</Text>
       <Icon name={icon} size={15} color={tint} />
     </View>
-    <Text className="text-base font-bold text-gray-900">{value}</Text>
-    <Text className="text-[11px] text-gray-500 mt-0.5">{subValue}</Text>
+    <Text className="text-base font-bold text-gray-900" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+    <Text className="text-[11px] text-gray-500 mt-0.5" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{subValue}</Text>
   </View>
 );
 
@@ -328,7 +331,7 @@ const DailyEntryCard = ({ entry, showMeta = true }) => {
         <View className="flex-row justify-between items-center mb-2">
           <View className="flex-1 pr-3">
             <Text className="text-xs font-bold text-gray-900">{formatDate(entry.date)}</Text>
-            <Text className="text-[10px] text-gray-500 mt-0.5">{entry.orderid || "N/A"}</Text>
+            <Text className="text-[10px] text-gray-500 mt-0.5">{entry.orderid || "N/A"}{entry.deliveryState ? " • " + entry.deliveryState : ""}</Text>
           </View>
           <View className={`px-2.5 py-1 rounded-full border ${status.wrap}`}>
             <Text className={`text-[10px] font-semibold ${status.textColor}`}>{status.text}</Text>
@@ -530,6 +533,9 @@ const PartnerWiseDashboardList = ({ rows, entryFilter }) => {
 };
 
 const DailyMilkDashboard = () => {
+  const requestId = useRef(0);
+  const [schedule, setSchedule] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [dashboardRows, setDashboardRows] = useState([]);
   const [selectedDateFilter, setSelectedDateFilter] = useState("today");
   const [selectedEntryFilter, setSelectedEntryFilter] = useState("all");
@@ -538,6 +544,7 @@ const DailyMilkDashboard = () => {
   const { setLoading } = useLoading();
 
   const fetchDashboardData = async (filterType) => {
+    const request = ++requestId.current;
     try {
       const range = getDateRangeByType(filterType);
       setSelectedRange(range);
@@ -545,18 +552,18 @@ const DailyMilkDashboard = () => {
 
       const userData = await Storage.getData("DATA");
       const partnerId = `${userData?.transid || ""}`.trim();
-      const res = await API.GET(`DailyMilkStatus/Dashboard?from=${range.from}&to=${range.to}`);
-      const rows = Array.isArray(res?.Response) ? res.Response : [];
-      const partnerRows = partnerId
-        ? rows.filter((row) => `${row?.mappedpartnerid || ""}`.trim() === partnerId)
-        : [];
-
-      setDashboardRows(partnerRows);
+      const result = await loadDashboard(API, partnerId, range, isDailyMilkCancelled);
+      if (request !== requestId.current) return;
+      setFailed(false);
+      setSchedule(result.schedule);
+      if (result.schedule && selectedEntryFilter === "pregnancy") setSelectedEntryFilter("all");
+      setDashboardRows(result.rows);
     } catch (error) {
-      console.error(error);
-      Alert.alert("Error", "Failed to fetch dashboard data. Please try again.");
+      if (request !== requestId.current) return;
+      setDashboardRows([]);
+      setFailed(true);
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
   };
 
@@ -570,7 +577,11 @@ const DailyMilkDashboard = () => {
 
   return (
     <View className="flex-1 bg-gray-50">
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
+      {failed ? (
+        <TouchableOpacity className="p-6" onPress={() => fetchDashboardData(selectedDateFilter)}>
+          <Text className="text-blue-700 font-bold">Couldn’t load the milk schedule. Tap to retry.</Text>
+        </TouchableOpacity>
+      ) : <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
         <View className="px-4 pt-5 pb-2">
           <View className="bg-white border border-gray-200 rounded-3xl px-4 py-4 flex-row items-center justify-between">
             <View className="flex-row items-center flex-1 pr-3">
@@ -579,7 +590,7 @@ const DailyMilkDashboard = () => {
               </View>
               <View className="ml-3 flex-1">
                 <Text className="text-lg font-bold text-gray-900">Daily Milk Dashboard</Text>
-                <Text className="text-xs text-gray-500 mt-1">Partner overview by date and entry type</Text>
+                <Text className="text-xs text-gray-500 mt-1">{schedule ? "Assigned milk schedule • Pregnancy data unavailable" : "Partner overview by date and entry type"}</Text>
               </View>
             </View>
           </View>
@@ -605,7 +616,7 @@ const DailyMilkDashboard = () => {
         />
 
         <PillFilters
-          items={ENTRY_FILTERS}
+          items={schedule ? ENTRY_FILTERS.filter(item => item.key !== "pregnancy") : ENTRY_FILTERS}
           selectedFilter={selectedEntryFilter}
           onChange={setSelectedEntryFilter}
           activeClass="bg-gray-900 border-gray-900 px-4 py-2.5"
@@ -621,7 +632,7 @@ const DailyMilkDashboard = () => {
         />
 
         <PartnerWiseDashboardList rows={sessionFilteredRows} entryFilter={selectedEntryFilter} />
-      </ScrollView>
+      </ScrollView>}
     </View>
   );
 };
