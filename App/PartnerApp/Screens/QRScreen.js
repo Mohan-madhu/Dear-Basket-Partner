@@ -24,23 +24,16 @@ import Animated, {
     Extrapolate,
     withSequence,
     withDelay,
+    cancelAnimation,
 } from "react-native-reanimated";
+import { isCustomerQrId, normalizeCustomerQrId } from "../../../App_Utils/Utils/customerQr";
 
 const { width, height } = Dimensions.get("window");
 const SCAN_BOX_SIZE = Math.min(width * 0.75, 280);
 
 export default function QRScanner({ navigation }) {
-    const [permission, requestPermission] = useCameraPermissions();
+    const [permission, requestPermission, getPermission] = useCameraPermissions();
     const [scanned, setScanned] = useState(false);
-
-    useEffect(() => {
-        const unsubscribe = navigation.addListener('focus', () => {
-            setScanned(false);
-            cornerOpacity.value = 1;
-            successCheckmark.value = 0;
-        });
-        return unsubscribe;
-    }, [navigation]);
 
     const scanLineY = useSharedValue(0);
     const borderScale = useSharedValue(1);
@@ -75,6 +68,61 @@ export default function QRScanner({ navigation }) {
         );
     };
 
+    // A QRScanner screen stays mounted in the stack. Reset all scan state and
+    // animated values whenever it becomes visible again after viewing orders.
+    const resetScanner = () => {
+        setScanned(false);
+        cancelAnimation(scanLineY);
+        cancelAnimation(borderScale);
+        cancelAnimation(cornerOpacity);
+        cancelAnimation(successCheckmark);
+        scanLineY.value = 0;
+        borderScale.value = 1;
+        cornerOpacity.value = 1;
+        successCheckmark.value = 0;
+        if (permission?.granted) {
+            startAnimations();
+        }
+    };
+
+    useEffect(() => {
+        const unsubscribe = navigation.addListener('focus', resetScanner);
+        if (navigation.isFocused()) {
+            resetScanner();
+        }
+        return unsubscribe;
+    }, [navigation, permission?.granted]);
+
+    // Permission can be changed in the system Settings app while this screen
+    // remains mounted. Refresh it when the user returns so the camera can
+    // recover without requiring a restart or a second navigation attempt.
+    useEffect(() => {
+        const unsubscribe = navigation.addListener('focus', () => {
+            getPermission?.();
+        });
+        return unsubscribe;
+    }, [navigation, getPermission]);
+
+    const handlePermissionRequest = async () => {
+        // Android does not show another prompt after "Don't ask again". Send
+        // the user to the app settings in that case instead of leaving the
+        // retry button with no effect.
+        if (permission?.canAskAgain === false) {
+            await Linking.openSettings().catch(() => {
+                Alert.alert('Settings unavailable', 'Please enable camera access in system settings.');
+            });
+            return;
+        }
+
+        await requestPermission();
+    };
+
+    const handleOpenSettings = async () => {
+        await Linking.openSettings().catch(() => {
+            Alert.alert('Settings unavailable', 'Please enable camera access in system settings.');
+        });
+    };
+
     const scanLineStyle = useAnimatedStyle(() => ({
         transform: [{ translateY: scanLineY.value }],
         opacity: interpolate(
@@ -99,12 +147,14 @@ export default function QRScanner({ navigation }) {
     }));
 
     const handleBarcodeScanned = ({ type, data }) => {
-        const value = String(data || '').trim();
+        const value = normalizeCustomerQrId(data);
         if (scanned) return;
 
         // Customer QR codes contain only a Dear Basket user id. Never pass
         // arbitrary URLs or untrusted text into an API path.
-        if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/.test(value)) {
+        // DearBasket customer QR values are the printed customer IDs (for
+        // example 369DU-A), not arbitrary QR text or URLs.
+        if (!isCustomerQrId(value)) {
             Alert.alert('Invalid QR code', 'Please scan a valid Dear Basket customer QR code.');
             return;
         }
@@ -147,18 +197,24 @@ export default function QRScanner({ navigation }) {
                 />
                 <View style={styles.permissionContent}>
                     <Ionicons name="camera" size={64} color="#fff" style={styles.permissionIcon} />
-                    <Text style={styles.permissionTitle}>Camera Access Required</Text>
-                    <Text style={styles.permissionText}>
-                        To scan QR codes, we need access to your camera. This will not be shared with anyone.
+                    <Text style={styles.permissionTitle}>
+                        {permission.canAskAgain === false ? 'Camera Permission Blocked' : 'Camera Access Required'}
                     </Text>
-                    <TouchableOpacity style={styles.permissionButton} onPress={requestPermission}>
-                        <Text style={styles.permissionButtonText}>Grant Camera Access</Text>
+                    <Text style={styles.permissionText}>
+                        {permission.canAskAgain === false
+                            ? 'Camera access is blocked. Open Settings, enable Camera for Dear Basket, then return here and try again.'
+                            : 'To scan QR codes, we need access to your camera. This will not be shared with anyone.'}
+                    </Text>
+                    <TouchableOpacity style={styles.permissionButton} onPress={handlePermissionRequest}>
+                        <Text style={styles.permissionButtonText}>
+                            {permission.canAskAgain === false ? 'Open Settings' : 'Grant Camera Access'}
+                        </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         style={[styles.permissionButton, { marginTop: 12, backgroundColor: 'rgba(255,255,255,0.18)' }]}
-                        onPress={() => Linking.openSettings().catch(() => Alert.alert('Settings unavailable', 'Please enable camera access in system settings.'))}
+                        onPress={handleOpenSettings}
                     >
-                        <Text style={styles.permissionButtonText}>Open Settings</Text>
+                        <Text style={styles.permissionButtonText}>Try Again / Open Settings</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={{ marginTop: 18, padding: 8 }} onPress={() => navigation.goBack()}>
                         <Text style={styles.permissionButtonText}>Go Back</Text>

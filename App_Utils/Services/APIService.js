@@ -5,6 +5,22 @@ const BASE_HEADERS = {
   Accept: "application/json",
 };
 const AUTH_TOKEN_KEY = "ACCESS_TOKEN";
+const SAFE_READ_RETRY_ATTEMPTS = 2;
+const RETRY_DELAYS_MS = [350, 900];
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Transport failures are ambiguous for writes: the server may have committed
+// the mutation before the client timed out. Never automatically replay them.
+const isRecoverableTransportError = (error) => {
+  const status = Number(error?.status || error?.response?.status);
+  if (status === 408 || status === 429 || status >= 500) return true;
+  return !status && /network|fetch|timed out|timeout|abort|offline|connect/i.test(
+    String(error?.message || error || "")
+  );
+};
+
+export const isRecoverableRequestError = (error) =>
+  Boolean(error?.recoverable || error?.retryable);
 
 const readAccessToken = async () => {
   const raw = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
@@ -28,9 +44,33 @@ export const getUserFacingErrorMessage = (
   error,
   fallback = "Unable to complete the request. Please try again."
 ) => {
-  const rawMessage = String(
-    typeof error === "string" ? error : error?.message || ""
-  ).trim();
+  // Fetch/HTTP clients do not all reject with an Error. In particular, a
+  // network failure may be a TypeError, while an API wrapper may put the
+  // useful message under response.data. Never stringify the whole object:
+  // that produces the unhelpful "[object Object]" in the login toast.
+  const responseData = error?.response?.data || error?.data;
+  const candidate =
+    typeof error === "string"
+      ? error
+      : typeof error?.message === "string"
+        ? error.message
+        : responseData?.Message || responseData?.message || responseData?.error;
+  const rawMessage = typeof candidate === "string" ? candidate.trim() : "";
+
+  if (
+    error?.name === "AbortError" ||
+    /timed out|timeout/i.test(rawMessage)
+  ) {
+    return "The request timed out. Please try again.";
+  }
+
+  if (
+    /network request failed|network error|failed to fetch|offline|not connected/i.test(
+      rawMessage
+    )
+  ) {
+    return "Unable to connect. Please check your internet connection and try again.";
+  }
 
   if (!rawMessage) return fallback;
 
@@ -61,24 +101,41 @@ const FILE_UPLOAD_TIMEOUT_MS = 60000;
 
 const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_MS) => {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const requestOptions = controller ? { ...options, signal: controller.signal } : options;
-  let timer;
+  // Copy options and headers for each request; callers may reuse their objects
+  // and concurrent requests must not observe each other's mutations.
+  const requestOptions = {
+    ...options,
+    headers: { ...(options?.headers || {}) },
+    ...(controller ? { signal: controller.signal } : {}),
+  };
+  let timer = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller?.abort();
+      reject(new Error(`Request timed out after ${timeout / 1000}s`));
+    }, timeout);
+  });
 
   try {
-    timer = setTimeout(() => controller?.abort(), timeout);
-    const response = await fetch(url, requestOptions);
+    // Promise.race also enforces the timeout on platforms without AbortController.
+    const response = await Promise.race([fetch(url, requestOptions), timeoutPromise]);
     const raw = await response.text();
     const contentType = response.headers?.get?.("content-type") || "";
     let data = null;
-    if (raw && /application\/json|\+json/i.test(contentType)) {
+    const trimmedRaw = raw.trim();
+    const isJson = /application\/json|\+json/i.test(contentType) ||
+      trimmedRaw.startsWith("{") || trimmedRaw.startsWith("[");
+    if (raw && isJson) {
       try {
         data = JSON.parse(raw);
       } catch (_) {
-        throw new Error(response.ok ? "Server returned an invalid response." : `API request failed (${response.status}).`);
+        throw new Error(response.ok ? "Server returned an invalid JSON response." : `API request failed (${response.status}).`);
       }
     } else if (raw && !response.ok) {
       const plainText = raw.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-      throw new Error(plainText || `API request failed (${response.status}).`);
+      const error = new Error(plainText || `API request failed (${response.status}).`);
+      error.status = response.status;
+      throw error;
     } else if (raw) {
       throw new Error("Server returned an invalid response.");
     }
@@ -87,36 +144,61 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
       if (response.status === 401) {
         await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
       }
-      throw new Error(data?.Message || data?.message || data?.error || `API request failed (${response.status}).`);
+      const error = new Error(data?.Message || data?.message || data?.error || `API request failed (${response.status}).`);
+      error.status = response.status;
+      throw error;
     }
 
     return data;
   } catch (error) {
-    if (error?.name === 'AbortError') {
+    if (error?.name === "AbortError" || error?.message?.startsWith("Request timed out")) {
       throw new Error(`Request timed out after ${timeout / 1000}s`);
     }
-    console.error("API Error:", error);
-    throw error;
+    const mutationUncertain = method !== "GET" && isRecoverableTransportError(error);
+    const safeError = new Error(
+      mutationUncertain
+        ? "Connection lost while saving. Refresh to verify the result before trying again."
+        : getUserFacingErrorMessage(error)
+    );
+    safeError.status = error?.status;
+    safeError.recoverable = isRecoverableTransportError(error);
+    throw safeError;
   } finally {
     if (timer) clearTimeout(timer);
   }
 };
 
 const apiRequest = async (endpoint, method = "GET", body = null) => {
-  const options = { method, headers: await buildHeaders() };
+  const options = { method, headers: { ...(await buildHeaders()) } };
   // console.log("API Request:", endpoint, method, body);
-  if (body) {
+  if (body !== null && body !== undefined) {
     options.body = JSON.stringify(body);
     options.headers = { ...options.headers, "Content-Type": "application/json" };
   }
 
   try {
     //console.log("Endpoint : ",`${BASE_URL}/${endpoint}`, options)
-    return await fetchWithTimeout(`${BASE_URL}/${endpoint}`, options, DEFAULT_REQUEST_TIMEOUT_MS);
+    const attempts = method === "GET" ? SAFE_READ_RETRY_ATTEMPTS + 1 : 1;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      try {
+        return await fetchWithTimeout(`${BASE_URL}/${endpoint}`, options, DEFAULT_REQUEST_TIMEOUT_MS);
+      } catch (error) {
+        lastError = error;
+        if (attempt >= attempts - 1 || !isRecoverableTransportError(error)) break;
+        await wait(RETRY_DELAYS_MS[attempt] || RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]);
+      }
+    }
+    throw lastError;
 
   } catch (error) {
-    console.error("API Error from apiRequest:", error);
-    throw error;
+    const safeError = new Error(getUserFacingErrorMessage(error));
+    Object.assign(safeError, {
+      status: error?.status,
+      recoverable: Boolean(error?.recoverable),
+      mutationUncertain,
+    });
+    throw safeError;
   }
 };
 
@@ -149,9 +231,15 @@ const uploadFile = async (endpoint, file, extraData = {}) => {
   try {
     return await fetchWithTimeout(`${BASE_URL}/${endpoint}`, options, FILE_UPLOAD_TIMEOUT_MS);
   } catch (error) {
-    console.log(error)
-    console.error("File Upload Error:", error);
-    throw error;
+    const uncertain = isRecoverableTransportError(error);
+    const safeError = new Error(
+      uncertain
+        ? "Connection lost while uploading. Refresh to verify the upload before trying again."
+        : getUserFacingErrorMessage(error, "File upload failed. Please try again.")
+    );
+    safeError.status = error?.status;
+    safeError.mutationUncertain = uncertain;
+    throw safeError;
   }
 };
 

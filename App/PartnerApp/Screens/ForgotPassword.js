@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -12,14 +11,6 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 
 const ForgotPasswordScreen = ({ navigation, route }) => {
   const source = route?.params?.source || "Partner";
-
-  const submitRequest = () => {
-    Alert.alert(
-      "Password reset unavailable",
-      "Self-service password reset is not available yet. Please contact the DearBasket admin/support team for a verified reset. No account details were submitted.",
-      [{ text: "OK" }]
-    );
-  };
 
   return (
     <KeyboardAvoidingView
@@ -53,13 +44,9 @@ const ForgotPasswordScreen = ({ navigation, route }) => {
 
         <View className="bg-white rounded-3xl p-5 border border-gray-200 shadow shadow-black/10">
           <Text className="text-lg font-extrabold text-gray-900 mb-1">Need help signing in?</Text>
-          <Text className="text-xs text-gray-500 mb-5">
-            Password resets require support verification. This app cannot accept a reset request or collect account details until the secure reset service is available.
+          <Text className="text-xs text-gray-500">
+            Self-service password reset is not available. Contact your Dear Basket admin/support team for a verified reset. Do not enter account details here.
           </Text>
-
-          <TouchableOpacity onPress={submitRequest} className="bg-blue-600 py-4 rounded-2xl">
-            <Text className="text-white text-center text-base font-extrabold">Password Reset Help</Text>
-          </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

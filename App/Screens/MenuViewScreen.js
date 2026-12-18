@@ -4,6 +4,7 @@ import SectionComponent from "../Components/SectionComponent";
 import DailyMilkRegistrationScreen from "./DailyMilkRegistrationScreen";
 import Storage from "../../App_Utils/Services/StorageService";
 import ViewDailyMilkRegistration from "./ViewDailyMilkRegistration";
+import { MENU_KIND, getMenuKind } from "../../App_Utils/Utils/menuIdentity";
 
 const log = (val = "", msg = "") => {
   console.log(`[MENU VIEW SCREEN] ${msg}`, val);
@@ -33,7 +34,7 @@ export default function MenuViewScreen({ MENU }) {
     }, 1000);
   }, []);
 
-  if (ROLE && MENU && MENU.id === "376A5632-41F7-489C-9522-D6293A61D1E0") {
+  if (ROLE && getMenuKind(MENU) === MENU_KIND.DAILY_MILK) {
     if (ROLE === "ADMIN") {
       return <ViewDailyMilkRegistration />;
     } else {

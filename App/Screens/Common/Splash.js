@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { Alert, View, Dimensions } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Alert, View, Text, TouchableOpacity, Dimensions } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import Animated, {
   useSharedValue,
@@ -10,7 +10,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
-import Toaster from "../../../App_Utils/Services/ToastService";
 import Storage from "../../../App_Utils/Services/StorageService";
 import { getKitchenForPartner } from "../../DearKitchen/Services/DearKitchenAPI";
 
@@ -63,11 +62,31 @@ function PositionedEmoji({ emoji, speed, ...position }) {
 export default function Splash() {
   const navigation = useNavigation();
   const gradientOffset = useSharedValue(0);
+  const [startupError, setStartupError] = useState("");
+  const [isChecking, setIsChecking] = useState(false);
 
+  // A request that never settles must not trap the app on its splash screen.
+  const getKitchenWithTimeout = (partnerId) => Promise.race([
+    getKitchenForPartner(partnerId),
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error("Kitchen lookup timed out.")), 10000);
+    }),
+  ]);
 
+  const clearNoKitchenSession = async () => {
+    await Promise.all([
+      Storage.clearPartnerSession(),
+      Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
+    ]);
+  };
+
+  const isUnauthorizedError = (error) =>
+    error?.status === 401 || error?.status === 403;
 
   const CheckAlreadyLoggedIn = async () => {
     console.log("Checking logged status");
+    setIsChecking(true);
+    setStartupError("");
     try {
       const [user, role, data, accessToken, storedKitchenPartner, storedKitchen] = await Promise.all([
         Storage.getData("USER"),
@@ -80,12 +99,14 @@ export default function Splash() {
       console.log(`Found ROLE=${role}, userdata=${!!user}`);
 
       if (!role && accessToken && storedKitchenPartner?.transid) {
-        if (!storedKitchen) {
-          const kitchen = await getKitchenForPartner(storedKitchenPartner.transid);
-          if (kitchen) {
-            await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
-          }
+        const kitchen = await getKitchenWithTimeout(storedKitchenPartner.transid);
+        if (!kitchen) {
+          await clearNoKitchenSession();
+          navigation.replace("Login");
+          Alert.alert("No Kitchen Found", "No kitchen is mapped to this kitchen partner account.");
+          return;
         }
+        await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
         await Storage.storeData("USER", storedKitchenPartner?.name || storedKitchenPartner?.username || "");
         await Storage.storeData("USERID", storedKitchenPartner.transid);
         await Storage.storeData("ROLE", "kitchenpartner");
@@ -104,15 +125,26 @@ export default function Splash() {
             break;
           case "KITCHENPARTNER": {
             const partner = storedKitchenPartner || data;
-            if (partner) {
-              await Storage.storeData("DEARKITCHEN_PARTNER", partner);
+            if (!partner?.transid) {
+              await clearNoKitchenSession();
+              navigation.replace("Login");
+              return;
             }
 
-            if (!storedKitchen && partner?.transid) {
-              const kitchen = await getKitchenForPartner(partner.transid);
-              if (kitchen) {
-                await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
+            try {
+              const kitchen = await getKitchenWithTimeout(partner.transid);
+              if (!kitchen) {
+                await clearNoKitchenSession();
+                navigation.replace("Login");
+                Alert.alert("No Kitchen Found", "No kitchen is mapped to this kitchen partner account.");
+                return;
               }
+              await Storage.storeData("DEARKITCHEN_PARTNER", partner);
+              await Storage.storeData("DEARKITCHEN_KITCHEN", kitchen);
+            } catch (error) {
+              // A cached kitchen remains usable offline; do not discard a valid session.
+              // An explicit authorization failure is not an offline failure.
+              if (!storedKitchen || isUnauthorizedError(error)) throw error;
             }
 
             navigation.replace("DearKitchen");
@@ -121,13 +153,7 @@ export default function Splash() {
             case "USER":
             case "DELIVERYPARTNER":
               navigation.replace("Login");
-              await Promise.all([
-                Storage.removeData("USER"),
-                Storage.removeData("USERID"),
-                Storage.removeData("ROLE"),
-                Storage.removeData("DATA"),
-                Storage.removeData("ACCESS_TOKEN"),
-              ]);
+              await clearNoKitchenSession();
               Alert.alert("Info", "Unrecognized role, please login again.");
               break;
           // case "ACCOUNTS":
@@ -146,6 +172,7 @@ export default function Splash() {
           //   navigation.replace("DeliveryDashboard");
           //   break;
           default:
+            await clearNoKitchenSession();
             navigation.replace("Login");
             break;
         }
@@ -153,17 +180,18 @@ export default function Splash() {
         navigation.replace("Login");
       }
     } catch (err) {
-      Toaster.errortop("Failed to check login status");
       console.log(`CheckLoggedStatus error: ${err.message}`);
-      await Promise.all([
-        Storage.removeData("USER"),
-        Storage.removeData("USERID"),
-        Storage.removeData("ROLE"),
-        Storage.removeData("DATA"),
-        Storage.removeData("ACCESS_TOKEN"),
-        Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
-      ]);
-      navigation.replace("Login");
+      if (isUnauthorizedError(err)) {
+        await clearNoKitchenSession();
+        navigation.replace("Login");
+        Alert.alert("Session expired", "Please login again.");
+        return;
+      }
+      // Keep the cached session. A temporary failure must not log the user out
+      // or leave them trapped on the splash screen.
+      setStartupError("Unable to connect. Retry when online, or login.");
+    } finally {
+      setIsChecking(false);
     }
   };
 
@@ -178,6 +206,8 @@ export default function Splash() {
     }, 4000);
     return () => clearTimeout(timer);
   }, []);
+
+  const handleLogin = () => navigation.replace("Login");
 
   useEffect(() => {
     gradientOffset.value = withRepeat(
@@ -211,6 +241,30 @@ export default function Splash() {
         style={{ position: "absolute", width: "100%", height: "100%" }}
         contentFit="cover"
       />
+
+      {startupError ? (
+        <View className="absolute bottom-16 left-6 right-6 rounded-2xl bg-white/95 p-5">
+          <Text className="mb-3 text-center text-base font-semibold text-gray-800">
+            {startupError}
+          </Text>
+          <View className="flex-row justify-center gap-3">
+            <TouchableOpacity
+              className="rounded-xl bg-purple-700 px-6 py-3"
+              onPress={CheckAlreadyLoggedIn}
+              disabled={isChecking}
+            >
+              <Text className="font-semibold text-white">{isChecking ? "Retrying..." : "Retry"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              className="rounded-xl border border-gray-400 px-6 py-3"
+              onPress={handleLogin}
+              disabled={isChecking}
+            >
+              <Text className="font-semibold text-gray-800">Login</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }

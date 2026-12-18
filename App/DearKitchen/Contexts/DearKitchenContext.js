@@ -33,13 +33,29 @@ export const DearKitchenProvider = ({ children }) => {
         }
 
         const partnerId = nextPartner?.transid;
-        const freshKitchen = partnerId ? await getKitchenForPartner(partnerId) : null;
         if (generation !== sessionGenerationRef.current) return;
 
         partnerRef.current = nextPartner || null;
         setPartnerState(nextPartner || null);
-        setKitchenState(freshKitchen || storedKitchen || null);
+
+        // Keep a previously validated kitchen available while a refresh is
+        // offline. The cache is only removed after a successful lookup proves
+        // that the partner no longer has an active/approved kitchen.
+        setKitchenState(storedKitchen || null);
+        const freshKitchen = partnerId ? await getKitchenForPartner(partnerId) : null;
+        if (!freshKitchen && partnerId) {
+          await Promise.all([
+            Storage.clearPartnerSession(),
+            Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
+          ]);
+          partnerRef.current = null;
+          setPartnerState(null);
+          setKitchenState(null);
+          return;
+        }
         if (freshKitchen) {
+          if (generation !== sessionGenerationRef.current) return;
+          setKitchenState(freshKitchen);
           await Storage.storeData("DEARKITCHEN_KITCHEN", freshKitchen);
         }
       } catch (error) {
@@ -90,14 +106,7 @@ export const DearKitchenProvider = ({ children }) => {
     setPartnerState(null);
     setKitchenState(null);
 
-    await Promise.all([
-      Storage.removeData("USER"),
-      Storage.removeData("USERID"),
-      Storage.removeData("ROLE"),
-      Storage.removeData("DATA"),
-      Storage.removeData("ACCESS_TOKEN"),
-      Storage.removeDataByPrefixes(["DEARKITCHEN_", "DK_"]),
-    ]);
+    await Storage.clearPartnerSession();
   }, []);
 
   return (

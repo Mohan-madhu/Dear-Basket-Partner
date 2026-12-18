@@ -10,11 +10,11 @@ import {
   Button,
   Alert,
   Platform,
+  Modal,
 } from "react-native";
 import { Calendar } from "react-native-calendars";
 import Icon from "react-native-vector-icons/MaterialCommunityIcons";
 import DailyMilkStatus from "../Components/DailyMilkStatus";
-import { Picker } from "@react-native-picker/picker";
 import Storage from "../../App_Utils/Services/StorageService";
 import { API } from "../../App_Utils/Services/APIService";
 import { useLoading } from "../../App_Utils/Contexts/LoadingContext";
@@ -27,6 +27,12 @@ const formatDate = (date) => {
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   const dd = String(date.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
+};
+
+const addDays = (date, days) => {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
 };
 
 const getDaysInMonth = (monthValue, yearValue) => {
@@ -53,9 +59,13 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
   );
   const [timeSlot, setTimeSlot] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
-  const [minDate, setMinDate] = useState("");
-  const [maxDate, setMaxDate] = useState("");
+  const [isDatePickerVisible, setDatePickerVisible] = useState(false);
   const [USER, setUSER] = useState(null);
+
+  // Daily milk needs processing time. Keep these as valid YYYY-MM-DD values
+  // from the first render so the calendar never receives an empty bound.
+  const minDate = formatDate(addDays(new Date(), 3));
+  const maxDate = formatDate(addDays(new Date(), 29));
 
   const getRole = async () => {
     var data = await Storage.getData("DATA");
@@ -97,15 +107,6 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
       console.log("User ID Not Exists");
     }
   };
-
-  useEffect(() => {
-    const today = new Date();
-    const future = new Date();
-    future.setDate(future.getDate() + 29);
-
-    setMinDate(formatDate(today));
-    setMaxDate(formatDate(future));
-  }, []);
 
   const changeQuantity = (productId, increment) => {
     setQuantities((prev) => {
@@ -162,7 +163,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
       console.log("Chosen date:", chosenDateNum);
 
       // Check if chosen date is at least 3 days in the future
-      if (chosenDateNum <= threeDaysFromToday) {
+      if (chosenDateNum < threeDaysFromToday) {
         Alert.alert(
           "Validation Error",
           "Please select a date that is at least 3 days in the future."
@@ -472,142 +473,51 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
           </Text>
         </View>
 
-        <View className="space-y-4 mb-4">
-          <View className=" flex-row items-center bg-gray-800 rounded-lg h-16 shadow-lg mb-2">
-            <Picker
-              selectedValue={year}
-              onValueChange={(val) => {
-                setYear(val);
-                // If the new year makes the current month/day combination invalid (e.g., going back in time)
-                // We'll reset month and day to avoid selection of past dates.
-                if (val === CURRENT_YEAR_STR) {
-                  // If month is already selected and it's a past month, reset it
-                  if (
-                    month &&
-                    parseInt(month, 10) < parseInt(CURRENT_MONTH_STR, 10)
-                  ) {
-                    setMonth("");
-                    setDay(""); // Also reset day if month is reset
-                  } else if (month === CURRENT_MONTH_STR) {
-                    // If month is current month, check if day is past day and reset
-                    if (
-                      day &&
-                      parseInt(day, 10) < parseInt(CURRENT_DAY_STR, 10)
-                    ) {
-                      setDay("");
-                    }
-                  }
-                }
-                // Always recompute possible days for the (new) selected month/year
-                const possibleDays = getDaysInMonth(month, val);
-                if (day && parseInt(day, 10) > possibleDays.length) {
-                  setDay("");
-                }
-              }}
-              mode="dropdown"
-              dropdownIconColor="#E8EAED"
-              style={{
-                flex: 1,
-                color: year ? "#E8EAED" : "#A8A8A8",
-                fontSize: 14,
-              }}
-              itemStyle={{ fontSize: 14, color: "#000000" }}
-            >
-              <Picker.Item label="Year" value="" color="#A8A8A8" />
-              <Picker.Item
-                label={CURRENT_YEAR_STR}
-                value={CURRENT_YEAR_STR}
-                color="#000000"
-              />
-              <Picker.Item
-                label={String(parseInt(CURRENT_YEAR_STR, 10) + 1)} // Next year
-                value={String(parseInt(CURRENT_YEAR_STR, 10) + 1)}
-                color="#000000"
-              />
-              {/* You can add more future years dynamically if needed */}
-            </Picker>
-          </View>
+         <View className="space-y-4 mb-4">
+           <TouchableOpacity
+             className="flex-row items-center bg-gray-800 rounded-lg h-16 shadow-lg mb-2 px-4"
+             onPress={() => setDatePickerVisible(true)}
+             accessibilityRole="button"
+             accessibilityLabel="Choose booking start date"
+           >
+             <Icon name="calendar" size={24} color="#E8EAED" />
+             <Text className={`ml-3 text-base ${selectedDate ? "text-white" : "text-gray-400"}`}>
+               {selectedDate || "Choose a start date"}
+             </Text>
+           </TouchableOpacity>
 
-          <View className="flex-row items-center space-x-4">
-            <View className="w-3/5 bg-gray-800 rounded-lg h-16 shadow-lg mr-1">
-              <Picker
-                selectedValue={month}
-                onValueChange={(val) => {
-                  setMonth(val);
-                  // If the new month makes the current day invalid (e.g., past day in current month)
-                  if (year === CURRENT_YEAR_STR && val === CURRENT_MONTH_STR) {
-                    if (
-                      day &&
-                      parseInt(day, 10) < parseInt(CURRENT_DAY_STR, 10)
-                    ) {
-                      setDay(""); // Reset day if it's now in the past
-                    }
-                  } else {
-                    // If month changes and it's no longer the current month, re-evaluate day
-                    const possibleDays = getDaysInMonth(val, year);
-                    if (day && parseInt(day, 10) > possibleDays.length) {
-                      setDay("");
-                    }
-                  }
-                }}
-                mode="dropdown"
-                dropdownIconColor="#E8EAED"
-                style={{
-                  flex: 1,
-                  color: month ? "#E8EAED" : "#A8A8A8",
-                  fontSize: 14,
-                }}
-                itemStyle={{
-                  fontSize: 14,
-                  color: "#000000",
-                  marginHorizontal: "12px",
-                }}
-              >
-                {getAvailableMonths(year).map(
-                  (
-                    m // Use the new helper here
-                  ) => (
-                    <Picker.Item
-                      key={m.value}
-                      label={m.label}
-                      value={m.value}
-                      color={m.value === "" ? "#A8A8A8" : "#000000"}
-                    />
-                  )
-                )}
-              </Picker>
-            </View>
-
-            <View className="flex-1 bg-gray-800 rounded-lg h-16 shadow-lg ml-1">
-              <Picker
-                selectedValue={day}
-                onValueChange={(val) => setDay(val)}
-                mode="dropdown"
-                dropdownIconColor="#E8EAED"
-                style={{
-                  flex: 1,
-                  color: day ? "#E8EAED" : "#A8A8A8",
-                  fontSize: 14,
-                }}
-                itemStyle={{ fontSize: 14, color: "#000000" }}
-              >
-                <Picker.Item label="Day" value="" color="#A8A8A8" />
-                {getAvailableDays(month, year).map((d) => {
-                  // Use the new helper here
-                  const twoDigit = d.toString().padStart(2, "0");
-                  return (
-                    <Picker.Item
-                      key={twoDigit}
-                      label={twoDigit}
-                      value={twoDigit}
-                      color="#000000"
-                    />
-                  );
-                })}
-              </Picker>
-            </View>
-          </View>
-        </View>
+           <Modal
+             visible={isDatePickerVisible}
+             transparent
+             animationType="slide"
+             onRequestClose={() => setDatePickerVisible(false)}
+           >
+             <View className="flex-1 justify-center bg-black/50">
+               <View className="bg-white m-4 p-4 rounded-xl">
+                 <Text className="text-lg font-semibold mb-2">Choose booking start date</Text>
+                 <Calendar
+                   minDate={minDate}
+                   maxDate={maxDate}
+                   markedDates={selectedDate ? { [selectedDate]: { selected: true } } : {}}
+                   onDayPress={({ dateString }) => {
+                     const [selectedYear, selectedMonth, selectedDay] = dateString.split("-");
+                     setSelectedDate(dateString);
+                     setYear(selectedYear);
+                     setMonth(selectedMonth);
+                     setDay(selectedDay);
+                     setDatePickerVisible(false);
+                   }}
+                 />
+                 <TouchableOpacity
+                   className="self-end px-4 py-2 mt-2"
+                   onPress={() => setDatePickerVisible(false)}
+                 >
+                   <Text className="text-blue-600 font-semibold">Cancel</Text>
+                 </TouchableOpacity>
+               </View>
+             </View>
+           </Modal>
+         </View>
 
         {/* Spacer pushes the button to the bottom */}
         <View className="flex-1" />

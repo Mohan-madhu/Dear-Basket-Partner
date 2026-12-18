@@ -37,6 +37,8 @@ const Storage= {
         "ROLE",
         "DATA",
         "ACCESS_TOKEN",
+        "DEARKITCHEN_PARTNER",
+        "DEARKITCHEN_KITCHEN",
       ]);
     } catch (error) {
       console.error("Error clearing partner session:", error);

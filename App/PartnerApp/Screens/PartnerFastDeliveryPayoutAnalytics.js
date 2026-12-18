@@ -711,9 +711,7 @@ const PartnerFastDeliveryPayoutAnalytics = ({
           text: "Logout",
           style: "destructive",
           onPress: async () => {
-            await Storage.removeData("USER");
-            await Storage.removeData("ROLE");
-            await Storage.removeData("DATA");
+            await Storage.clearPartnerSession();
             resetToLogin(navigation);
           },
         },

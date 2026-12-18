@@ -1070,7 +1070,7 @@ export default function PartnerLanding() {
       log("Fetching server-scoped partner orders and DearKitchen orders");
       const partialErrors = [];
       const [res, kitchenOrdersRes] = await Promise.all([
-        API.GET("ProductOrder/partner/current").catch((error) => {
+        API.GET(`ProductOrder/pending_orders_with_dailymilk/partner/${encodeURIComponent(USER || "")}`).catch((error) => {
           log("Unable to load grocery and milk orders:", error);
           partialErrors.push(`Grocery & milk orders: ${error?.message || "failed to load"}`);
           return { Response: [] };
@@ -1110,7 +1110,13 @@ export default function PartnerLanding() {
           return (
             !cancelled &&
             !delivered &&
-            String(order?.mappedpartnerid || '').trim() === USER
+            // Open fast-delivery orders are intentionally visible to an online
+            // partner; assigned/mapped orders are restricted to that partner.
+            (String(order?.mappedpartnerid || '').trim().toLowerCase() === USER.toLowerCase() ||
+              String(order?.orderoutofdeliveryby || order?.outofdeliveryby || '').trim().toLowerCase() === USER.toLowerCase() ||
+              (Number(order?.isdailymilkuser) === 0 &&
+                !String(order?.mappedpartnerid || '').trim() &&
+                !String(order?.orderoutofdeliveryby || order?.outofdeliveryby || '').trim()))
           );
         });
         apiresponse = [...productOrders, ...kitchenOrders];
@@ -1337,7 +1343,8 @@ export default function PartnerLanding() {
     visible,
     onClose,
     onConfirm,
-    order
+    order,
+    busy = false
   }) => {
     const [containerStatus, setContainerStatus] = useState(0); // 0: Returned, 1: Damaged, 2: Not Returned
     const [selectedOption, setSelectedOption] = useState(null);
@@ -1437,13 +1444,15 @@ export default function PartnerLanding() {
             <View className="flex-row gap-3">
               <TouchableOpacity
                 onPress={onClose}
+                disabled={busy}
                 className="flex-1 bg-gray-300 p-3 rounded-lg"
               >
                 <Text className="text-gray-800 font-medium text-center">Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleConfirm}
-                className="flex-1 bg-purple-600 p-3 rounded-lg"
+                disabled={busy}
+                className={`flex-1 bg-purple-600 p-3 rounded-lg ${busy ? 'opacity-50' : ''}`}
               >
                 <Text className="text-white font-medium text-center">
                   Confirm Delivery
@@ -1716,10 +1725,17 @@ export default function PartnerLanding() {
 
     // Special function for Milk Delivery
     const handleMilkDelivery = async (containerReturned, notes) => {
+      if (statusUpdateLock.current) return;
       try {
-        setGlobalLoading(true, "Marking milk as delivered...");
         const USERDATA = await Storage.getData("DATA");
-        const USER = USERDATA?.transid;
+        const USER = String(USERDATA?.transid || '').trim();
+        if (!USER) {
+          Alert.alert('Session expired', 'Please sign in again before updating an order.');
+          return;
+        }
+        statusUpdateLock.current = true;
+        setIsUpdatingStatus(true);
+        setGlobalLoading(true, "Marking milk as delivered...");
         const payload = {
           transid: order.productorderid,
           received: 1,
@@ -1740,6 +1756,8 @@ export default function PartnerLanding() {
         Alert.alert("Error", "Failed to mark milk as delivered");
       } finally {
         setGlobalLoading(false);
+        statusUpdateLock.current = false;
+        setIsUpdatingStatus(false);
       }
     };
 
@@ -1812,11 +1830,46 @@ export default function PartnerLanding() {
 
     const parseDailyMilkData = () => {
       try {
+        let parsed;
         if (typeof order?.dailymilk_json === 'string') {
-          const parsed = JSON.parse(order.dailymilk_json);
-          return Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+          parsed = JSON.parse(order.dailymilk_json);
+        } else {
+          parsed = order?.dailymilk_json;
         }
-        return Array.isArray(order?.dailymilk_json) ? order.dailymilk_json : order?.dailymilk_json ? [order.dailymilk_json] : [];
+
+        const rows = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+        return rows.map((item) => {
+          if (!item || typeof item !== 'object') return item;
+
+          // DailyMilkStatus.quantity is the booked quantity.  A non-null
+          // adjustedquantity is the reduced quantity selected before delivery
+          // (the backend uses COALESCE(adjustedquantity, quantity) for payable
+          // and received totals).  Use that effective quantity in the partner
+          // card, while preserving the original amount's per-litre rate.
+          const hasAdjustedQuantity =
+            item.adjustedquantity !== null &&
+            item.adjustedquantity !== undefined &&
+            item.adjustedquantity !== '';
+          if (!hasAdjustedQuantity) return item;
+
+          const bookedQuantity = Number(item.quantity ?? item.regular_quantity ?? item.orderquantity ?? 0);
+          const effectiveQuantity = Number(item.adjustedquantity);
+          if (!Number.isFinite(effectiveQuantity) || effectiveQuantity <= 0) return item;
+
+          const baseAmount = Number(item.amount ?? item.lineamount ?? 0);
+          const unitPrice = bookedQuantity > 0 && Number.isFinite(baseAmount)
+            ? baseAmount / bookedQuantity
+            : Number(item.price ?? 0);
+          const extra = Number(item.extra_quantity ?? item.extra ?? 0) || 0;
+
+          return {
+            ...item,
+            quantity: effectiveQuantity,
+            regular_quantity: effectiveQuantity,
+            amount: Number.isFinite(unitPrice) ? unitPrice * effectiveQuantity : item.amount,
+            total_quantity: effectiveQuantity + extra,
+          };
+        });
       } catch (error) {
         return [];
       }
@@ -2027,8 +2080,12 @@ export default function PartnerLanding() {
       return (
         <View className="flex-row mt-3 gap-2">
           <TouchableOpacity
-            onPress={() => setShowMilkDeliveryModal(true)}
-            className="flex-1 bg-violet-500 py-3 px-4 rounded-xl flex-row items-center justify-center"
+            onPress={() => {
+              if (isUpdatingStatus) return;
+              setShowMilkDeliveryModal(true);
+            }}
+            disabled={isUpdatingStatus}
+            className={`flex-1 bg-violet-500 py-3 px-4 rounded-xl flex-row items-center justify-center ${isUpdatingStatus ? 'opacity-50' : ''}`}
           >
             <Icon name="bottle-tonic" size={20} color="white" />
             <Text className="text-white text-base font-semibold ml-2">Deliver Milk</Text>
@@ -2705,10 +2762,11 @@ export default function PartnerLanding() {
           )}
 
           {/* Milk Delivery Modal */}
-          <MilkDeliveryModal
+      <MilkDeliveryModal
             visible={showMilkDeliveryModal}
             onClose={() => setShowMilkDeliveryModal(false)}
-            onConfirm={handleMilkDelivery}
+        onConfirm={handleMilkDelivery}
+        busy={isUpdatingStatus}
             order={order}
           />
 

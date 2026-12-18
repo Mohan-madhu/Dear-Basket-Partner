@@ -160,9 +160,8 @@ const NewUser = () => {
           useNativeDriver: true,
         }),
       ]).start();
-    } catch (err) {
+    } catch {
       Toaster.errortop("Failed to select image");
-      console.error("Image picker error:", err);
     }
   };
 
@@ -210,8 +209,7 @@ const NewUser = () => {
         profilePath = uploadRes.virtualPath;
         setFileInfo(null);
       }
-    } catch (err) {
-      console.error("Upload error:", err);
+    } catch {
       Toaster.errortop("Profile upload failed");
     } finally {
       setLoading(false);
@@ -252,13 +250,18 @@ const NewUser = () => {
           }),
         ]).start();
 
+        // Clear credentials before leaving this screen; they must not remain
+        // in component state after an account has been created.
+        setPassword("");
+        setConfirmPassword("");
         Toaster.successtop("User created successfully");
+        // Keep the existing admin flow: return to the user-management screen.
         nav.goBack();
       } else {
         Toaster.errortop(res.Message || "Failed to create user");
       }
-    } catch (err) {
-      console.error("Submission error:", err);
+    } catch {
+      // Do not log request errors because they can contain the POST body.
       Toaster.errortop("Failed to create user");
     } finally {
       setLoading(false);

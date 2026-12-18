@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Alert, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { isCustomerQrId, normalizeCustomerQrId } from '../../../App_Utils/Utils/customerQr';
 
 export default function ManualInputScreen({ navigation }) {
   const [value, setValue] = useState('');
   const submit = () => {
-    const customerId = value.trim();
-    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{2,63}$/.test(customerId)) {
+    const customerId = normalizeCustomerQrId(value);
+    if (!isCustomerQrId(customerId)) {
       Alert.alert('Invalid customer ID', 'Enter a valid Dear Basket customer ID.');
       return;
     }

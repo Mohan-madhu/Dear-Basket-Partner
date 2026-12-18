@@ -1,5 +1,6 @@
 import {
     Pressable,
+    Alert,
     ScrollView,
     StyleSheet,
     Text,
@@ -17,6 +18,7 @@ import {
     decrementQuantity,
     clearCart,
     removeFromCart,
+    setCart,
 } from "../Redux/CartReducer";
 import { FontAwesome } from "@expo/vector-icons";
 import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
@@ -52,7 +54,7 @@ const ViewCartScreen = () => {
     const cart = useSelector((state) => state.cart.cart);
 
     const total = cart
-        .map((item) => item.price * item.orderquantity)
+        .map((item) => Number(item.price || 0) * Number(item.orderquantity || 0))
         .reduce((cur, prev) => cur + prev, 0);
 
 
@@ -152,6 +154,54 @@ const ViewCartScreen = () => {
         setLoading(false);
     };
 
+    // Refresh prices immediately before checkout. A cart can remain open while
+    // an admin changes a variant, so values persisted on the device are only a
+    // display hint and must never be used as the final price.
+    const validateCartPrices = async () => {
+        const response = await API.POST("ProductVariant/price-check", {
+            items: cart.map((item) => ({
+                variantid: item.variantid,
+                productid: item.productid,
+                price: item.price,
+            })),
+        });
+        const serverVariants = response?.variants || [];
+        const byId = new Map(serverVariants.map((variant) => [String(variant.variantid).toLowerCase(), variant]));
+        const unavailable = cart.filter((item) => {
+            const variant = byId.get(String(item.variantid).toLowerCase());
+            return !variant || variant.isactive === false || variant.isactive === 0 || String(variant.isactive) === "0";
+        });
+        const changed = cart.map((item) => {
+            const variant = byId.get(String(item.variantid).toLowerCase());
+            if (!variant) return item;
+            const serverPrice = Number(variant.sellingprice);
+            const serverBasePrice = Number(variant.baseprice);
+            return {
+                ...item,
+                price: serverPrice,
+                baseprice: Number.isFinite(serverBasePrice) ? serverBasePrice : item.baseprice,
+                discount: variant.discountpercentage ?? item.discount,
+            };
+        });
+        const hasChanges = unavailable.length > 0 || changed.some((item, index) =>
+            Math.round(Number(item.price || 0) * 100) !== Math.round(Number(cart[index]?.price || 0) * 100));
+        if (!hasChanges) return true;
+
+        const unavailableIds = new Set(unavailable.map((item) => String(item.variantid).toLowerCase()));
+        const available = changed.filter((item) => !unavailableIds.has(String(item.variantid).toLowerCase()));
+        dispatch(setCart(available));
+        return new Promise((resolve) => {
+            Alert.alert(
+                "Cart updated",
+                unavailable.length
+                    ? "One or more items are no longer available and were removed. Please review your cart."
+                    : "A variant price changed. Your cart was updated to the current price. Please review and confirm.",
+                [{ text: "Review cart", onPress: () => resolve(false) }],
+                { cancelable: false }
+            );
+        });
+    };
+
     const ProceeedToPay = async () => {
 
         log("Proceeding to Payment");
@@ -189,17 +239,25 @@ const ViewCartScreen = () => {
             Toaster.errortop("Longitude is missing. Please turn on the Location.");
             return;
         }
+        try {
+            setLoading(true, "Checking current item prices...");
+            if (!(await validateCartPrices())) return;
+        } catch (error) {
+            Toaster.errortop("Unable to verify current prices. Please try again.");
+            log(error.message, "ERROR");
+            return;
+        } finally {
+            setLoading(false);
+        }
         log("All RRequirements Met");
         const ProductOrderid = uuidv4();
 
         try {
             setLoading(true, "Adding up the Cart Items to an Order...");
             log("Adding up the Cart Items to an Order...");
-            cart.map(async (cartitem, index) => {
+            const orderDetails = cart.map((cartitem) => {
                 //    log(cartitem, "Cart Item to be added to Order");
-                setLoading(true, `Adding ${index + 1}. ${cartitem.productname + "(" + cartitem?.variantname + ")"} of ${cart.length} items to order...`);
-                log(`Adding ${index + 1}. ${cartitem.productname + "(" + cartitem?.variantname + ")"} of ${cart.length} items to order...`);
-                const orderdetailsdata = {
+                return {
                     productorderdetailsid: uuidv4(),
                     productorderid: ProductOrderid,
                     productid: cartitem?.productid,
@@ -226,19 +284,7 @@ const ViewCartScreen = () => {
                     quantity: cartitem?.quantity,
                     orderquantity: cartitem?.orderquantity,
                     rcu: userData.name
-                }
-
-                const res = await API.POST("ProductOrderDetails", orderdetailsdata);
-                //  log(res, "Product Order Details Response");
-                var msg = res.message || res.Response;
-                log("Product Order Details Response :", msg)
-                if (msg === "Product order created successfully.") {
-                    Toaster.successtop("Order Created Successfully.");
-
-                } else {
-                    Toaster.infotop(msg)
-                }
-
+                };
             });
 
 
@@ -273,6 +319,7 @@ const ViewCartScreen = () => {
             var msg = res.message || res.Response;
             log("Product Order Response :", msg)
             if (msg === "Product order created successfully.") {
+                await API.POST("ProductOrderDetails/bulk", { orderDetails });
                 Toaster.successtop("Order Created Successfully for ");
                 log("Order Created Successfully ",);
                 dispatch(clearCart())

@@ -19,7 +19,7 @@ import { createLogger } from '../../App_Utils/Utils/logger';
 import Storage from '../../App_Utils/Services/StorageService';
 import OrderCard from '../Components_New/OrdersCard';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
-import { matchesCustomerPhone } from '../../App_Utils/Utils/orderSearch';
+import { matchesCustomerPhone, matchesOrderProduct } from '../../App_Utils/Utils/orderSearch';
 import { formatCustomerOrderId } from '../../App_Utils/Utils/orderDisplayId';
 
 const DATE_FILTERS = [
@@ -140,23 +140,6 @@ const isKitchenOrder = (order) =>
   getOrderTypeCode(order) === 4 ||
   String(order?.order_type || "").toLowerCase() === "kitchen_order" ||
   String(order?.ordertype || "").toLowerCase() === "kitchen_order";
-
-const matchesOrderProduct = (order, query) => {
-  if (!query) return false;
-  let items = [];
-  try {
-    const parsed = typeof order?.orderdata === "string"
-      ? JSON.parse(order.orderdata)
-      : order?.orderdata;
-    items = Array.isArray(parsed) ? parsed : parsed?.items || [];
-  } catch (_) {
-    items = [];
-  }
-  return items.some((item) =>
-    [item?.productname, item?.product, item?.name, item?.variantname]
-      .some((value) => String(value || '').toLowerCase().includes(query))
-  );
-};
 
 const hasOrdersForType = (list, type) => {
   if (!Array.isArray(list) || list.length === 0) return false;

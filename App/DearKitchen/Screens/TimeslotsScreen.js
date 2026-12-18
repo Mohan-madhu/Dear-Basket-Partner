@@ -14,11 +14,9 @@ import { resetToDearKitchenLogin } from "../../../App_Utils/Services/AuthNavigat
 // checkout (which reads the first HH:MM as the start time) keeps working.
 // Older single-time slots ("06:00") are still shown correctly.
 
-// QA PARTNER-006 (backend blocker): the live `tbl_dk_timeslots.slottime` column is too
-// short for "HH:MM - HH:MM" (insert fails with "String or binary data would be
-// truncated"). Until the backend widens it or adds start/end columns, only the
-// start time is saved ("HH:MM", 5 chars, as before). Set to true once fixed.
-const SLOT_RANGE_SUPPORTED = false;
+// QA PARTNER-006: enabled after migration 011 widens slottime. Legacy single
+// times remain readable, so this is safe only after the DB migration is live.
+const SLOT_RANGE_SUPPORTED = true;
 
 const toSlotValue = (date) => {
   const hours = String(date.getHours()).padStart(2, "0");

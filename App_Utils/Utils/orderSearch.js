@@ -2,6 +2,10 @@ const parseRows = (value) => {
   try {
     const parsed = typeof value === "string" ? JSON.parse(value) : value;
     if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === "object") {
+      if (Array.isArray(parsed.items)) return parsed.items;
+      if (Array.isArray(parsed.orderdata)) return parsed.orderdata;
+    }
     return parsed && typeof parsed === "object" ? [parsed] : [];
   } catch {
     return [];
@@ -53,5 +57,57 @@ export const matchesCustomerPhone = (record, query) => {
   if (!normalizedQuery) return false;
   return getCustomerPhoneCandidates(record).some((phone) =>
     phone.includes(normalizedQuery)
+  );
+};
+
+const normalizeSearchValue = (value) =>
+  String(value ?? "").trim().toLowerCase();
+
+const getProductFields = (row) => [
+  row?.productname,
+  row?.productName,
+  row?.product_name,
+  row?.itemname,
+  row?.itemName,
+  row?.item_name,
+  row?.itemtitle,
+  row?.itemTitle,
+  row?.milkname,
+  row?.variantname,
+  row?.variantName,
+  row?.categoryname,
+  row?.menuname,
+  row?.typename,
+  row?.name,
+  row?.title,
+  typeof row?.product === "string" ? row.product : null,
+  row?.product?.productname,
+  row?.product?.productName,
+  row?.product?.itemname,
+  row?.product?.itemName,
+  row?.product?.name,
+  row?.product?.variantname,
+  row?.product?.item_name,
+  row?.item?.itemname,
+  row?.item?.name,
+];
+
+export const getOrderProductSearchValues = (record) => {
+  const rows = [
+    record,
+    ...parseRows(record?.orderdata),
+    ...parseRows(record?.dailymilk_json),
+  ];
+
+  return [
+    ...new Set(rows.flatMap(getProductFields).map(normalizeSearchValue).filter(Boolean)),
+  ];
+};
+
+export const matchesOrderProduct = (record, query) => {
+  const normalizedQuery = normalizeSearchValue(query);
+  if (!normalizedQuery) return false;
+  return getOrderProductSearchValues(record).some((value) =>
+    value.includes(normalizedQuery)
   );
 };

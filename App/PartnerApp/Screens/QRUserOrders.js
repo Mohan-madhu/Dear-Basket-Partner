@@ -356,7 +356,8 @@ const MilkDeliveryModal = React.memo(({
     visible,
     onClose,
     onConfirm,
-    order
+    order,
+    busy = false
 }) => {
     const [containerStatus, setContainerStatus] = useState(0); // 0: Returned, 1: Damaged, 2: Not Returned
     const [selectedOption, setSelectedOption] = useState(null);
@@ -459,13 +460,15 @@ const MilkDeliveryModal = React.memo(({
                     <View className="flex-row" style={{ gap: 12 }}>
                         <TouchableOpacity
                             onPress={onClose}
+                            disabled={busy}
                             className="flex-1 bg-gray-300 p-3 rounded-lg"
                         >
                             <Text className="text-gray-800 font-medium text-center">Cancel</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                             onPress={handleConfirm}
-                            className="flex-1 bg-purple-600 p-3 rounded-lg"
+                            disabled={busy}
+                            className={`flex-1 bg-purple-600 p-3 rounded-lg ${busy ? 'opacity-50' : ''}`}
                         >
                             <Text className="text-white font-medium text-center">
                                 Confirm Delivery
@@ -495,7 +498,9 @@ export default function QRUserOrders() {
     const { setLoading: setGlobalLoading } = useLoading();
 
     const route = useRoute();
-    const scanneduser = route.params?.scanneduser || '';
+    // Keep the screen safe when it is opened directly (without QRScreen).
+    // Navigation params are untrusted input just like decoded QR text.
+    const scanneduser = String(route.params?.scanneduser || '').trim().toUpperCase();
 
     useEffect(() => {
         if (scanneduser) {
@@ -572,6 +577,9 @@ export default function QRUserOrders() {
     const fetchOrders = useCallback(async (opts = { showSpinner: false }) => {
         try {
             if (opts.showSpinner) setLoading(true);
+            if (!/^\d{3}[A-Z]{2}-[A-Z]$/.test(scanneduser)) {
+                throw new Error('Invalid DearBasket customer QR code.');
+            }
             const USERDATA = await Storage.getData("DATA");
             const USER = USERDATA?.transid;
 
@@ -892,14 +900,22 @@ export default function QRUserOrders() {
 
         // Special function for Milk Delivery
         const handleMilkDelivery = async (containerStatus) => {
+            if (statusUpdateLock.current) return;
+            const partnerId = String(USER || '').trim();
+            if (!partnerId || partnerId === 'PARTNER USER NOT FOUND') {
+                Alert.alert('Session expired', 'Please sign in again before updating an order.');
+                return;
+            }
             try {
+                statusUpdateLock.current = true;
+                setIsUpdatingStatus(true);
                 setGlobalLoading(true, "Marking milk as delivered...");
 
                 const payload = {
                     transid: order.productorderid,
                     received: 1,
                     cans_returned: containerStatus,
-                    luu: USER
+                    luu: partnerId
                 };
 
                 const response = await API.PUT('DailyMilkStatus', payload);
@@ -915,6 +931,8 @@ export default function QRUserOrders() {
                 Alert.alert("Error", "Failed to mark milk as delivered");
             } finally {
                 setGlobalLoading(false);
+                statusUpdateLock.current = false;
+                setIsUpdatingStatus(false);
             }
         };
 
@@ -1022,7 +1040,11 @@ export default function QRUserOrders() {
             return (
                 <View className="flex-row mt-3" style={{ gap: 8 }}>
                     <TouchableOpacity
-                        onPress={() => setShowMilkDeliveryModal(true)}
+                        onPress={() => {
+                            if (isUpdatingStatus) return;
+                            setShowMilkDeliveryModal(true);
+                        }}
+                        disabled={isUpdatingStatus}
                         style={{
                             flex: 1,
                             backgroundColor: '#8b5cf6',
@@ -1032,6 +1054,7 @@ export default function QRUserOrders() {
                             flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
+                            opacity: isUpdatingStatus ? 0.5 : 1,
                         }}
                     >
                         <Icon name="bottle-tonic" size={20} color="white" />
@@ -1420,6 +1443,7 @@ export default function QRUserOrders() {
                         visible={showMilkDeliveryModal}
                         onClose={() => setShowMilkDeliveryModal(false)}
                         onConfirm={handleMilkDelivery}
+                        busy={isUpdatingStatus}
                         order={order}
                     />
 

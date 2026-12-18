@@ -52,6 +52,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
     const [fileInfo, setFileInfo] = useState(null);
     const [imageType, setImageType] = useState('Main');
     const scrollRef = useRef();
+    const productScrollRef = useRef();
     const autoScrollRef = useRef();
 
 
@@ -110,6 +111,15 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
             x: index * thumbnailWidth,
             animated: true
         });
+    };
+
+    // Variant cards live below the product details. Return the user to the
+    // updated media/price after a selection so the change is never hidden
+    // below the card list.
+    const handleVariantSelect = (variant) => {
+        setSelectedVariant(variant);
+        setSelectedImageIndex(0);
+        productScrollRef.current?.scrollTo({ y: 0, animated: true });
     };
     const pickImage = async () => {
         try {
@@ -449,7 +459,11 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
     return (
         <>
 
-            <ScrollView className="bg-gray-50 flex-1 mb-20">
+            <ScrollView
+                ref={productScrollRef}
+                className="bg-gray-50 flex-1 mb-20"
+                contentContainerStyle={{ paddingBottom: total === 0 ? 104 : 164 }}
+            >
 
 
                 {variantsLength > 0 && (
@@ -636,18 +650,22 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                     <Text className="text-gray-600">Price:</Text>
                                     <Text className="font-bold">Rs. {Number(selectedVariant?.sellingprice || 0).toFixed(2)}</Text>
                                 </View>
-                                <View className="flex-row justify-between mb-2">
-                                    <Text className="text-gray-600">SKU:</Text>
-                                    <Text>{selectedVariant?.sku}</Text>
-                                </View>
+                                {String(ROLE || '').toUpperCase() === 'ADMIN' && (
+                                    <View className="flex-row justify-between mb-2">
+                                        <Text className="text-gray-600">SKU:</Text>
+                                        <Text>{selectedVariant?.sku}</Text>
+                                    </View>
+                                )}
                                 <View className="flex-row justify-between mb-2">
                                     <Text className="text-gray-600">Weight:</Text>
                                     <Text>{selectedVariant?.weight} kg</Text>
                                 </View>
-                                <View className="flex-row justify-between mb-2">
-                                    <Text className="text-gray-600">Dimensions:</Text>
-                                    <Text>{selectedVariant?.dimensions}</Text>
-                                </View>
+                                {String(ROLE || '').toUpperCase() === 'ADMIN' && (
+                                    <View className="flex-row justify-between mb-2">
+                                        <Text className="text-gray-600">Dimensions:</Text>
+                                        <Text>{selectedVariant?.dimensions}</Text>
+                                    </View>
+                                )}
                                 <View className="flex-row justify-between">
                                     <Text className="text-gray-600">In Stock:</Text>
                                     <Text className={selectedVariant?.stockquantity > 10 ? 'text-green-600' : 'text-amber-600'}>
@@ -816,10 +834,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                             <TouchableOpacity
                                 key={variant?.variantid}
                                 className="mr-4"
-                                onPress={() => {
-                                    setSelectedVariant(variant);
-                                    setSelectedImageIndex(0);
-                                }}
+                                onPress={() => handleVariantSelect(variant)}
                             >
                                 <ProductVariantCard
                                     variant={variant}
@@ -953,6 +968,57 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                 />
             </ScrollView>
 
+            {/* Keep the selected variant's purchase action available after a
+                selection, even when the variant cards are near the bottom of
+                a long product page. Stock checks remain identical to the
+                inline action above. */}
+            {selectedVariant && (
+                <View
+                    style={[
+                        styles.stickyVariantAction,
+                        { bottom: total === 0 ? 8 : 76 },
+                    ]}
+                >
+                    <View className="flex-1 mr-3">
+                        <Text className="text-xs text-gray-600" numberOfLines={1}>
+                            {selectedVariant.variantname}
+                        </Text>
+                        <Text className="text-base font-bold text-gray-900">
+                            Rs. {Number(selectedVariant.sellingprice || 0).toFixed(2)}
+                        </Text>
+                    </View>
+                    {!cartItem ? (
+                        <TouchableOpacity
+                            disabled={getCurrentStock() === 0}
+                            onPress={handleAddToCart}
+                            className={`px-5 py-3 rounded-full ${getCurrentStock() === 0 ? "bg-gray-300" : "bg-blue-600"}`}
+                            activeOpacity={0.8}
+                        >
+                            <Text className="text-base font-semibold text-white">
+                                {getCurrentStock() === 0 ? "Out of Stock" : "Add to Cart"}
+                            </Text>
+                        </TouchableOpacity>
+                    ) : (
+                        <View className="flex-row items-center border border-gray-200 rounded-full overflow-hidden bg-white">
+                            <Pressable
+                                className="bg-gray-100 px-4 py-2"
+                                onPress={() => dispatch(decrementQuantity({ ...product, variantid: selectedVariant.variantid }))}
+                            >
+                                <Text className="text-base font-semibold text-red-600">-</Text>
+                            </Pressable>
+                            <Text className="text-base font-semibold px-4 text-gray-800">
+                                {cartItem.orderquantity}
+                            </Text>
+                            <Pressable
+                                className="bg-gray-100 px-4 py-2"
+                                onPress={() => dispatch(incrementQuantity({ ...product, variantid: selectedVariant.variantid }))}
+                            >
+                                <Text className="text-base font-semibold text-green-600">+</Text>
+                            </Pressable>
+                        </View>
+                    )}
+                </View>
+            )}
 
             {
                 total === 0 ? null : (
@@ -994,5 +1060,25 @@ const styles = StyleSheet.create({
         backgroundColor: "rgba(0,0,0,0.2)", // bg-black bg-opacity-20
         justifyContent: "center", // flex + justify-center
         alignItems: "center", // items-center
+    },
+    stickyVariantAction: {
+        position: "absolute",
+        left: 16,
+        right: 16,
+        minHeight: 64,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: "#ffffff",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#e5e7eb",
+        shadowColor: "#000000",
+        shadowOpacity: 0.12,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 4,
+        zIndex: 20,
     },
 });

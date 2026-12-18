@@ -77,16 +77,16 @@
 //       }
 
 //       // In a real application, you would authenticate against a backend
-//       console.log("Logging in with:", phone, password);
+//       // Never log credentials.
 //       const payload = {
 //         username: phone,
 //         password: password,
 //       };
 
-//       console.log(payload);
+//       // Do not log request payloads; they contain credentials.
 
 //       var res = await API.POST("Login", payload);
-//       console.log(res);
+//       // Do not log authentication responses; they may contain account data.
 
 //       if (res.Message.toLowerCase() === "login successful") {
 //         await Storage.storeData("USER", res.Response[0].name);
@@ -411,7 +411,6 @@ export default function LoginScreen({ navigation }) {
       };
 
       var res = await API.POST("Login", payload);
-      console.log(res);
 
       if (res.Message.toLowerCase() === "login successful") {
         dispatch(clearCart())

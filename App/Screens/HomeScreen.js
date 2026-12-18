@@ -34,6 +34,7 @@ import MenuViewScreen from "../Screens/MenuViewScreen";
 import { API } from "../../App_Utils/Services/APIService";
 import { useLoading } from "../../App_Utils/Contexts/LoadingContext";
 import Storage from "../../App_Utils/Services/StorageService";
+import { MENU_KIND, getMenuKind } from "../../App_Utils/Utils/menuIdentity";
 import { useSelector } from "react-redux";
 import { useNavigation } from "@react-navigation/native";
 
@@ -119,6 +120,8 @@ export default function HomeScreen() {
 
 
   const cart = useSelector((state) => state.cart.cart);
+
+  const selectedMenu = menus.find((menu) => menu.id === selected);
 
   const total = cart
     .map((item) => item.price * item.orderquantity)
@@ -669,7 +672,7 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {total === 0 || selected === "376A5632-41F7-489C-9522-D6293A61D1E0" ? null : (
+      {total === 0 || getMenuKind(selectedMenu) === MENU_KIND.DAILY_MILK ? null : (
         <Pressable
           className="bg-[#00A877] w-[90%] p-3 mx-auto mb-1 absolute left-5 bottom-1 rounded-lg"
         >

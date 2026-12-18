@@ -38,7 +38,9 @@ const KitchenImagesScreen = ({ navigation }) => {
     }
     setLoading(true, "Loading kitchen images...");
     try {
-      const res = await DearKitchenAPI.GET(`kitchenimages/${kitchenId}`);
+      // Partners need inactive rows to be able to activate a hidden image.
+      // Customer callers do not send this opt-in and remain active-only.
+      const res = await DearKitchenAPI.GET(`kitchenimages/${kitchenId}?includeInactive=true`);
       setImages(Array.isArray(res?.Response) ? res.Response : []);
     } catch (error) {
       console.error("Kitchen images error:", error);
@@ -203,11 +205,9 @@ const KitchenImagesScreen = ({ navigation }) => {
       saveImageStatus(image, 1);
       return;
     }
-    // QA PARTNER-007: the list API only returns active images, so a deactivated
-    // image disappears from this screen and cannot be re-activated from the app.
     Alert.alert(
       "Hide this image?",
-      "Customers will no longer see it, and it will be removed from this list. It cannot be shown again from the app.",
+      "Customers will no longer see it, but you can activate it again from this list.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Hide", style: "destructive", onPress: () => saveImageStatus(image, 0) },
@@ -255,8 +255,6 @@ const KitchenImagesScreen = ({ navigation }) => {
         ) : (
           images.map((image, index) => {
             const uri = getKitchenImageUrl(image?.imageurl);
-            // QA PARTNER-007: sp_dk_GetKitchenImages returns only active images and
-            // does not return `isactive`, so a missing value means "active".
             const active = image?.isactive == null ? true : Number(image.isactive) === 1;
             return (
               <View key={image?.imageid || image?.transid || index} className="bg-white rounded-3xl mb-4 overflow-hidden border border-orange-100">
@@ -278,9 +276,6 @@ const KitchenImagesScreen = ({ navigation }) => {
                   </View>
                   <Text className="text-xs text-stone-500 mt-1">{image?.imagedesc || "No description"}</Text>
                   <View className="flex-row mt-4">
-                    {/* QA PARTNER-007: only offer Activate/Deactivate when the API returns
-                        `isactive`. Today it doesn't, and a deactivated image vanishes for good,
-                        so the button is hidden until the backend lists inactive images. */}
                     {image?.isactive != null ? (
                       <TouchableOpacity onPress={() => toggleImage(image)} className="flex-1 bg-lime-100 py-3 rounded-2xl mr-2">
                         <Text className="text-lime-800 text-center font-bold">{active ? "Deactivate" : "Activate"}</Text>

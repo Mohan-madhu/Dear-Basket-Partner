@@ -36,7 +36,12 @@ const StackNavigator = () => {
       <Stack.Screen name="PartnerProfile" component={PartnerProfileScreen} />
       <Stack.Screen name="QRScanner" component={QRScannerScreen} />
       <Stack.Screen name="QRUserOrders" component={QRUserOrders} />
-      <Stack.Screen name="ManualInput" component={ManualInputScreen} />
+      {/* QRScanner's manual-entry control targets this registered stack route. */}
+      <Stack.Screen
+        name="ManualInput"
+        component={ManualInputScreen}
+        options={{ title: "Enter customer code" }}
+      />
 
       <Stack.Screen
         name="DailyMilkActiveBookingScreen"

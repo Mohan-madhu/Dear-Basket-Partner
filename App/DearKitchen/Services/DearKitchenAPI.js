@@ -5,7 +5,17 @@ import {
 } from "../../../App_Utils/Services/apiConfig";
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
+const SAFE_READ_RETRY_ATTEMPTS = 2;
+const RETRY_DELAYS_MS = [350, 900];
 const AUTH_TOKEN_KEY = "ACCESS_TOKEN";
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const isRecoverableTransportError = (error) => {
+  const status = Number(error?.status);
+  if (status === 408 || status === 429 || status >= 500) return true;
+  return !status && /network|fetch|timed out|timeout|abort|offline|connect/i.test(
+    String(error?.message || error || "")
+  );
+};
 
 const readAccessToken = async () => {
   const raw = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
@@ -18,21 +28,30 @@ const readAccessToken = async () => {
 };
 
 const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_MS) => {
-  const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error(`Request timed out after ${timeout / 1000}s`)), timeout)
-  );
-
-  const response = await Promise.race([fetch(url, options), timeoutPromise]);
-  const data = await response.json();
-
-  if (!response.ok) {
-    if (response.status === 401) {
-      await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const requestOptions = { ...options, ...(controller ? { signal: controller.signal } : {}) };
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      controller?.abort();
+      const error = new Error(`Request timed out after ${timeout / 1000}s`);
+      error.code = "ETIMEDOUT";
+      reject(error);
+    }, timeout);
+  });
+  try {
+    const response = await Promise.race([fetch(url, requestOptions), timeoutPromise]);
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 401) await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+      const error = new Error(data?.Message || data?.message || data?.error || "API Error");
+      error.status = response.status;
+      throw error;
     }
-    throw new Error(data?.Message || data?.message || data?.error || "API Error");
+    return data;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-
-  return data;
 };
 
 const request = async (baseUrl, endpoint, method = "GET", body = null) => {
@@ -50,8 +69,22 @@ const request = async (baseUrl, endpoint, method = "GET", body = null) => {
     options.headers["Content-Type"] = "application/json";
   }
 
-  console.warn(`Making ${method} request to ${baseUrl}/${endpoint} with body:`, body);
-  return fetchWithTimeout(`${baseUrl}/${endpoint}`, options);
+  const attempts = method === "GET" ? SAFE_READ_RETRY_ATTEMPTS + 1 : 1;
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await fetchWithTimeout(`${baseUrl}/${endpoint}`, options);
+    } catch (error) {
+      lastError = error;
+      if (attempt >= attempts - 1 || !isRecoverableTransportError(error)) break;
+      await wait(RETRY_DELAYS_MS[attempt] || RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]);
+    }
+  }
+  const safeError = new Error(lastError?.message || "Unable to complete the request.");
+  safeError.status = lastError?.status;
+  safeError.recoverable = isRecoverableTransportError(lastError);
+  safeError.mutationUncertain = method !== "GET" && safeError.recoverable;
+  throw safeError;
 };
 
 export const DearKitchenAPI = {

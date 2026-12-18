@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -36,6 +36,9 @@ export default function PartnerProfileScreen({ navigation }) {
   const [role, setRole] = useState('PARTNER');
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  // A ref closes the small gap before React re-renders with saving=true. This
+  // prevents two rapid taps from issuing two profile updates.
+  const saveInFlight = useRef(false);
 
   const setField = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
@@ -97,12 +100,13 @@ export default function PartnerProfileScreen({ navigation }) {
   };
 
   const saveProfile = async () => {
-    if (saving) return;
+    if (saving || saveInFlight.current) return;
     const validationError = validate();
     if (validationError) {
       Alert.alert('Check Details', validationError);
       return;
     }
+    saveInFlight.current = true;
     setSaving(true);
 
     const payload = {
@@ -121,17 +125,18 @@ export default function PartnerProfileScreen({ navigation }) {
 
     try {
       setLoading(true, 'Updating profile...');
-      let response;
-      try {
-        response = await API.PUT('user/user-details', payload);
-      } catch {
-        response = await API.PUT('USER/user-details', payload);
-      }
+      // Do not retry a PUT against an alternate casing. If the first request
+      // reached the server but its response was lost, a fallback PUT would
+      // turn a transient network error into a duplicate update. The API route
+      // is case-insensitive in the supported deployment.
+      const response = await API.PUT('user/user-details', payload);
       const existing = (await Storage.getData('DATA')) || {};
       const updated = {
         ...existing,
         name: payload.name,
-        mobile: payload.mobile,
+        // Keep the read-only login identity in the cache; never replace it
+        // with an omitted/undefined update field.
+        mobile: form.mobile.trim(),
         dob: payload.dob,
         address: payload.address,
         deliveryaddress: payload.deliveryaddress,
@@ -150,6 +155,7 @@ export default function PartnerProfileScreen({ navigation }) {
     } finally {
       setLoading(false);
       setSaving(false);
+      saveInFlight.current = false;
     }
   };
 

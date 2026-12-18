@@ -35,6 +35,8 @@ export default function LoginScreen({ navigation }) {
   };
 
   const handleLogin = async () => {
+    let previousAccessToken = null;
+    let hasTemporaryToken = false;
     try {
       Keyboard.dismiss();
       setLoading(true, "Checking the Credentials");
@@ -73,7 +75,9 @@ export default function LoginScreen({ navigation }) {
           dispatch(clearCart());
           // The Kitchen lookup uses the authenticated API client. Keep only
           // the token until the role and Kitchen mapping have been validated.
+          previousAccessToken = await Storage.getData("ACCESS_TOKEN");
           await Storage.storeData("ACCESS_TOKEN", res.accessToken);
+          hasTemporaryToken = true;
           const saveValidatedSession = async () => {
             await Storage.storeData("USER", loggedInUser.name);
             await Storage.storeData("USERID", loggedInUser.transid);
@@ -136,9 +140,27 @@ export default function LoginScreen({ navigation }) {
         setTimeout(() => passwordRef.current?.focus(), 0);
       }
     } catch (err) {
+      // A lookup failure must not replace an existing usable session with a
+      // token-only session. A confirmed empty lookup is handled separately
+      // above and clears the session as unusable.
+      if (hasTemporaryToken) {
+        if (previousAccessToken) {
+          await Storage.storeData("ACCESS_TOKEN", previousAccessToken);
+        } else {
+          await Storage.removeData("ACCESS_TOKEN");
+        }
+      }
       setLoading(false);
-      console.log(err);
-      Toaster.errortop(getUserFacingErrorMessage(err, "Login failed. Please try again."));
+      const errorMessage = getUserFacingErrorMessage(
+        err,
+        "Unable to connect to the server. Please try again."
+      );
+      const isConnectionFailure = /connect|internet|timed out|network/i.test(errorMessage);
+      console.error("Partner login request failed:", errorMessage);
+      Toaster.errortop(
+        isConnectionFailure ? "Network error" : "Login failed",
+        errorMessage
+      );
       setTimeout(() => phoneRef.current?.focus(), 0);
     } finally {
       setLoading(false);

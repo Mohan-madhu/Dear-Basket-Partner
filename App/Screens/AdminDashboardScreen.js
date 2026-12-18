@@ -296,10 +296,7 @@ const Header = () => (
         onPress={async () => {
           try {
             setLoggingOut(true);
-            await Storage.removeData('USER');
-            await Storage.removeData('ROLE');
-            await Storage.removeData('DATA');
-            await Storage.removeData('ACCESS_TOKEN');
+            await Storage.clearPartnerSession();
             navigation.reset?.({
               index: 0,
               routes: [{ name: 'Login' }],
