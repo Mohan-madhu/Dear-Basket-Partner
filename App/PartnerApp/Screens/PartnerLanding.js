@@ -1874,6 +1874,10 @@ export default function PartnerLanding() {
     };
 
     const getMilkDeliveryEntries = () => {
+      if (Number(order.isdailymilkuser) === 3) {
+        if (order.milkShiftNeedsReview) return [{ label: 'Verify delivery shift' }];
+        return [...getMilkDeliverySlots(order)].map(value => ({ label: normalizeMilkSlot(value) }));
+      }
       const sourceItems = orderItems.length ? orderItems : dailyMilkItems;
       const entries = [];
 

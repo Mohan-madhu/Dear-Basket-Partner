@@ -48,3 +48,14 @@ test('grocery, demo and Foodie order slot handling is unchanged', () => {
     assert.equal(resolveMilkDeliverySlots(item, [booking]), item);
   }
 });
+
+test('the actual pure milk card badge agrees with its route filter despite legacy Morning entries', () => {
+  const start = source.indexOf('    const getMilkDeliveryEntries =');
+  const end = source.indexOf('    const formatDeliveryDate =', start);
+  const badge = item => Function('order', 'orderItems', 'dailyMilkItems', 'getMilkDeliverySlots', 'normalizeMilkSlot', 'getMilkQuantityLabel',
+    source.slice(start, end) + ';return getMilkDeliveryEntries();')(
+    item, [{ morning: 1 }], [], selectors.getMilkDeliverySlots,
+    slot => slot === 'evening' ? 'Evening' : slot === 'morning' ? 'Morning' : '', () => '1L');
+  assert.deepEqual(badge(resolveMilkDeliverySlots(order, [booking])), [{ label: 'Evening' }]);
+  assert.deepEqual(badge(resolveMilkDeliverySlots(order, [])), [{ label: 'Verify delivery shift' }]);
+});
