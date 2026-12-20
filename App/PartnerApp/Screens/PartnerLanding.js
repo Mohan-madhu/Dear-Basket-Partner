@@ -1070,7 +1070,7 @@ export default function PartnerLanding() {
       log("Fetching server-scoped partner orders and DearKitchen orders");
       const partialErrors = [];
       const [res, kitchenOrdersRes] = await Promise.all([
-        API.GET(`ProductOrder/pending_orders_with_dailymilk/partner/${encodeURIComponent(USER || "")}`).catch((error) => {
+        API.GET("ProductOrder/partner/current").catch((error) => {
           log("Unable to load grocery and milk orders:", error);
           partialErrors.push(`Grocery & milk orders: ${error?.message || "failed to load"}`);
           return { Response: [] };
