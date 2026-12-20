@@ -35,6 +35,7 @@ import { resetToLogin } from '../../../App_Utils/Services/AuthNavigationService'
 import { matchesCustomerPhone } from '../../../App_Utils/Utils/orderSearch';
 import { getDailyMilkCancellationReason, isDailyMilkOrderCancelled } from '../../../App_Utils/Utils/dailyMilkCancellation';
 import { formatCustomerOrderId } from '../../../App_Utils/Utils/orderDisplayId';
+import { resolveMilkDeliverySlots } from '../../../App_Utils/Utils/milkDeliverySlots';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const log = createLogger("PartnerLanding");
@@ -205,6 +206,9 @@ const normalizeMilkDeliverySlot = (value) => {
 };
 
 const getMilkDeliverySlots = (order) => {
+  if (Array.isArray(order?.milkDeliverySlots)) {
+    return new Set(order.milkDeliverySlots.map(normalizeMilkDeliverySlot).filter(Boolean));
+  }
   const slots = new Set();
   const addSlot = (value) => {
     const slot = normalizeMilkDeliverySlot(value);
@@ -268,6 +272,12 @@ const getPrimaryMilkDeliverySlot = (order) => {
 };
 
 const getMilkDeliverySlotMeta = (slot) => {
+  if (slot === 'review') {
+    return {
+      label: 'Verify delivery shift', icon: 'alert-circle-outline',
+      wrap: 'bg-amber-50 border-amber-200', text: 'text-amber-700', color: '#D97706',
+    };
+  }
   if (slot === 'morning') {
     return {
       label: 'Morning',
@@ -303,62 +313,6 @@ const getOrderUserId = (order) =>
     order?.customerid ||
     ''
   ).trim();
-
-const buildUserByIdMap = (users = []) => {
-  const map = new Map();
-  users.forEach((user) => {
-    const userId = String(user?.transid || user?.userid || '').trim();
-    if (userId) map.set(userId, user);
-  });
-  return map;
-};
-
-const getEffectiveMappedPartnerId = (order, userByIdMap) =>
-  String(
-    order?.mappedpartnerid ||
-    userByIdMap?.get(getOrderUserId(order))?.mappedpartnerid ||
-    ''
-  ).trim();
-
-const buildUserMilkSlotMap = (users = [], orders = []) => {
-  const map = new Map();
-
-  users.forEach((user) => {
-    const userId = String(user?.transid || user?.userid || '').trim();
-    const slot = normalizeMilkDeliverySlot(user?.milkdeliverytype || user?.deliverytype);
-    if (userId && slot) map.set(userId, slot);
-  });
-
-  orders.forEach((order) => {
-    const userId = getOrderUserId(order);
-    if (!userId || map.has(userId)) return;
-
-    const slots = getMilkDeliverySlots(order);
-    const slot = slots.has('morning') ? 'morning' : slots.has('evening') ? 'evening' : null;
-    if (slot) map.set(userId, slot);
-  });
-
-  return map;
-};
-
-const applyUserMilkSlotToOrder = (order, userMilkSlotMap) => {
-  const slot = userMilkSlotMap.get(getOrderUserId(order));
-  const slotLabel = getMilkDeliverySlotLabel(slot);
-  if (!slotLabel) return order;
-
-  if (Number(order?.isdailymilkuser || 0) !== 1) {
-    return {
-      ...order,
-      milkdeliverytype: order?.milkdeliverytype || order?.deliverytype || slotLabel,
-    };
-  }
-
-  return {
-    ...order,
-    milkdeliverytype: slotLabel,
-    dailyMilkGroceryDeliverySlot: slotLabel,
-  };
-};
 
 const isKitchenOrder = (order) =>
   Number(order?.isdailymilkuser || 0) === 4 ||
@@ -1069,7 +1023,7 @@ export default function PartnerLanding() {
       // endpoint so the app never downloads all customers' orders.
       log("Fetching server-scoped partner orders and DearKitchen orders");
       const partialErrors = [];
-      const [res, kitchenOrdersRes] = await Promise.all([
+      const [res, kitchenOrdersRes, milkBookingsRes] = await Promise.all([
         API.GET("ProductOrder/partner/current").catch((error) => {
           log("Unable to load grocery and milk orders:", error);
           partialErrors.push(`Grocery & milk orders: ${error?.message || "failed to load"}`);
@@ -1078,6 +1032,11 @@ export default function PartnerLanding() {
         API.GET(`DearKitchen/Orders?mappedpartnerid=${encodeURIComponent(USER || "")}`).catch((error) => {
           log("Unable to load kitchen orders:", error);
           partialErrors.push(`Kitchen orders: ${error?.message || "failed to load"}`);
+          return { Response: [] };
+        }),
+        API.GET('DailyMilkBooking/with-delivery-type').catch((error) => {
+          log('Unable to verify milk delivery shifts:', error);
+          partialErrors.push('Milk delivery shifts could not be verified. Refresh before delivering milk.');
           return { Response: [] };
         }),
       ]);
@@ -1123,7 +1082,7 @@ export default function PartnerLanding() {
       }
 
 
-      const userMilkSlotMap = new Map();
+      const milkBookings = Array.isArray(milkBookingsRes?.Response) ? milkBookingsRes.Response : [];
 
       const updatedData = apiresponse.map(order => {
         let type = '';
@@ -1148,12 +1107,16 @@ export default function PartnerLanding() {
             type = 'Unknown';
         }
 
-        return applyUserMilkSlotToOrder({
+        return resolveMilkDeliverySlots({
           ...order,
           type,
           mappedpartnerid: order?.mappedpartnerid,
-        }, userMilkSlotMap);
+        }, milkBookings);
       });
+
+      if (updatedData.some(order => order.milkShiftNeedsReview)) {
+        partialErrors.push('Some milk delivery shifts need verification. Refresh or contact the admin before delivering those orders.');
+      }
 
 
 
@@ -1973,7 +1936,9 @@ export default function PartnerLanding() {
     };
 
     const milkDeliveryEntries = getMilkDeliveryEntries();
-    const milkDeliverySlotMeta = getMilkDeliverySlotMeta(getPrimaryMilkDeliverySlot(order));
+    const milkDeliverySlotMeta = getMilkDeliverySlotMeta(
+      order.milkShiftNeedsReview ? 'review' : getPrimaryMilkDeliverySlot(order)
+    );
 
     const totalItems = orderItems.length + dailyMilkItems.length;
     const totalAmount = (order?.itemtotal || 0) + (order?.deliverycharge || 0) + (order?.tax || 0);
@@ -2081,14 +2046,16 @@ export default function PartnerLanding() {
         <View className="flex-row mt-3 gap-2">
           <TouchableOpacity
             onPress={() => {
-              if (isUpdatingStatus) return;
+              if (isUpdatingStatus || order.milkShiftNeedsReview) return;
               setShowMilkDeliveryModal(true);
             }}
-            disabled={isUpdatingStatus}
-            className={`flex-1 bg-violet-500 py-3 px-4 rounded-xl flex-row items-center justify-center ${isUpdatingStatus ? 'opacity-50' : ''}`}
+            disabled={isUpdatingStatus || order.milkShiftNeedsReview}
+            className={`flex-1 bg-violet-500 py-3 px-4 rounded-xl flex-row items-center justify-center ${isUpdatingStatus || order.milkShiftNeedsReview ? 'opacity-50' : ''}`}
           >
             <Icon name="bottle-tonic" size={20} color="white" />
-            <Text className="text-white text-base font-semibold ml-2">Deliver Milk</Text>
+            <Text className="text-white text-base font-semibold ml-2">
+              {order.milkShiftNeedsReview ? 'Verify delivery shift first' : 'Deliver Milk'}
+            </Text>
           </TouchableOpacity>
 
           {ROLE === 'ADMIN' ? (
