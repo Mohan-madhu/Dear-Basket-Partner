@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
+import { appendUploadFile } from "../Utils/uploadFormFile";
 import { API_BASE_URL as BASE_URL } from "./apiConfig";
 
 const BASE_HEADERS = {
@@ -220,11 +222,7 @@ const uploadFile = async (endpoint, file, extraData = {}) => {
     formData.append(key, extraData[key]);
   });
   // Append file
-  formData.append("file", {
-    uri: file.uri,
-    name: file.name,
-    type: file.type,
-  });
+  await appendUploadFile(formData, file, Platform.OS);
 
   // Append additional data (e.g., folder path)
 

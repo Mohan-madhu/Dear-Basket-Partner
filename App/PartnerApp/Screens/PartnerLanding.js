@@ -1,4 +1,6 @@
 // PartnerLanding.jsx
+import { isKitchenDeliveryVisible } from '../../../App_Utils/Utils/kitchenDeliveryVisibility';
+import { mergePartnerDeliveryOrders } from '../../../App_Utils/Utils/mergePartnerDeliveryOrders';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
@@ -1044,15 +1046,7 @@ export default function PartnerLanding() {
       var responsebeforefilter = Array.isArray(res?.Response) ? res.Response : [];
       const kitchenOrders = Array.isArray(kitchenOrdersRes?.Response)
         ? kitchenOrdersRes.Response
-          .filter((order) => {
-            const status = String(order?.orderstatus || "");
-            const normalizedStatus = status.trim().toLowerCase();
-            const assignedPartner = String(order?.mappedpartnerid || "").trim();
-            const cancelled = Number(order?.ordercancelled || 0) === 1 || ["cancelled", "rejected"].includes(normalizedStatus);
-            const delivered = Number(order?.orderdelivered || 0) === 1 || normalizedStatus === "delivered";
-            if (cancelled || delivered) return false;
-            return assignedPartner === USER;
-          })
+          .filter((order) => isKitchenDeliveryVisible(order, USER))
           .map(normalizeKitchenDeliveryOrder)
         : [];
       var apiresponse = []
@@ -1078,7 +1072,7 @@ export default function PartnerLanding() {
                 !String(order?.orderoutofdeliveryby || order?.outofdeliveryby || '').trim()))
           );
         });
-        apiresponse = [...productOrders, ...kitchenOrders];
+        apiresponse = mergePartnerDeliveryOrders(productOrders, kitchenOrders);
       }
 
 
@@ -1674,9 +1668,9 @@ export default function PartnerLanding() {
           ? "This kitchen order was already accepted by another delivery partner."
           : message.includes("not assigned")
             ? "This kitchen order is not assigned to you."
-            : "Failed to update order status";
+            : message || "Failed to update order status";
         Alert.alert("Error", friendlyMessage);
-        if (isKitchenOrder(order) && onOrderUpdate) {
+        if (onOrderUpdate) {
           await onOrderUpdate();
         }
       } finally {
@@ -2077,12 +2071,16 @@ export default function PartnerLanding() {
 
     // Regular Admin Actions for non-milk orders
     const AdminActions = () => {
-      if (!['ADMIN', 'PARTNER'].includes(ROLE) || order?.isdailymilkuser === 3) {
+      if (!['ADMIN', 'PARTNER', 'DELIVERYPARTNER'].includes(ROLE) || order?.isdailymilkuser === 3) {
         return null;
       }
 
       const currentStatus = getCurrentStatus();
       const nextStatus = getNextStatus();
+
+      // Admin prepares groceries; drivers only claim packed work and deliver it.
+      if (ROLE !== 'ADMIN' && !isKitchenOrder(order) &&
+          !['Packed', 'Out for Delivery'].includes(currentStatus)) return null;
 
       if (currentStatus === 'Cancelled' || currentStatus === 'Delivered') {
         return null;
@@ -2102,7 +2100,9 @@ export default function PartnerLanding() {
               disabled={isUpdatingStatus}
               onPress={() => Alert.alert(
                 'Confirm status change',
-                `Change this order to ${nextStatus}?`,
+                Number(order?.isdailymilkuser) === 0 && nextStatus === 'Out for Delivery'
+                  ? 'Accept this delivery? It will be assigned to your account. Other drivers cannot claim it afterward.'
+                  : `Change this order to ${nextStatus}?`,
                 [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Confirm', onPress: () => updateOrderStatus(nextStatus) },
@@ -2111,11 +2111,11 @@ export default function PartnerLanding() {
               className={`flex-1 py-3 px-4 rounded-xl flex-row items-center justify-center ${buttonConfig.bgClass} ${isUpdatingStatus ? 'opacity-50' : ''}`}
             >
               <Icon name={buttonConfig.icon} size={20} color="white" />
-              <Text className="text-white text-sm font-semibold ml-2">{buttonConfig.text}</Text>
+              <Text className="text-white text-sm font-semibold ml-2">{Number(order?.isdailymilkuser) === 0 && nextStatus === 'Out for Delivery' ? 'Accept Delivery' : buttonConfig.text}</Text>
             </TouchableOpacity>
           )}
 
-          {!isKitchenOrder(order) ? (
+          {ROLE === 'ADMIN' && !isKitchenOrder(order) ? (
             <TouchableOpacity
               onPress={() => setShowCancelModal(true)}
               className="flex-1 bg-red-500 py-3 px-4 rounded-xl flex-row items-center justify-center"
