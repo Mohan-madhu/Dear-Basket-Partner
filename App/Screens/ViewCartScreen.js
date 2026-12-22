@@ -577,7 +577,7 @@ const ViewCartScreen = () => {
                                     <Text
                                         className={`text-center underline ${isdailymilkuser ? "text-green-600" : "text-blue-600"} font-semibold`}
                                     >
-                                        {isdailymilkuser ? "You'll Receive Your Products With the Daily Milk Soon" : "Your Order Will be Delivered Soon"}
+                                        {isdailymilkuser ? "You'll Receive Your Products With the Karava paal Soon" : "Your Order Will be Delivered Soon"}
                                     </Text>
 
                                 </View>

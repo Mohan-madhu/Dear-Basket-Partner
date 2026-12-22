@@ -32,7 +32,7 @@ export default function QR_Popup() {
   });
 
   const GetOrders = async () => {
-    setLoading(true, "Fetching Daily Milk Orders");
+    setLoading(true, "Fetching Karava paal Orders");
 
     try {
       // const startDateFormatted = getFormattedDateInTimezone(today, 5, 30); // IST: UTC+5:30
@@ -104,7 +104,7 @@ export default function QR_Popup() {
           />
           <Text className="text-lg">
             {key === "milk"
-              ? "Daily Milk"
+              ? "Karava paal"
               : key === "grocery"
               ? "Grocery"
               : "Laundry"}

@@ -92,7 +92,7 @@ const UI_TEXT = {
 
 // Enhanced type styles with better visual hierarchy
 const TYPE_STYLES = {
-  'Demo Daily Milk': {
+  'Demo Karava paal': {
     bg: 'bg-amber-50',
     text: 'text-amber-700',
     border: 'border-amber-200',
@@ -101,7 +101,7 @@ const TYPE_STYLES = {
     borderColor: '#fde68a',
     icon: 'cow'
   },
-  'Daily Milk': {
+  'Karava paal': {
     bg: 'bg-blue-50',
     text: 'text-blue-700',
     border: 'border-blue-200',
@@ -630,7 +630,7 @@ export default function PartnerLanding() {
   useEffect(() => { getData() }, []);
 
   const allFilterOptions = useMemo(
-    () => ['Daily Milk', 'Fast Grocery Delivery', 'Food Delivery', 'Demo Daily Milk', 'Milk'],
+    () => ['Karava paal', 'Fast Grocery Delivery', 'Food Delivery', 'Demo Karava paal', 'Milk'],
     []
   );
 
@@ -1622,7 +1622,7 @@ export default function PartnerLanding() {
               </Text>
 
               {/* <Text className="text-sm font-bold text-gray-900">
-                Daily Milk Subscription
+                Karava paal Subscription
               </Text> */}
             </View>
 
@@ -1737,7 +1737,7 @@ export default function PartnerLanding() {
                         <View className="flex-row justify-between items-start">
                           <View className="flex-1">
                             <Text className="text-sm font-medium text-gray-900" numberOfLines={1}>
-                              Daily Milk
+                              Karava paal
                             </Text>
                             <Text className="text-xs text-gray-500">
                               Date: {item.date} • Qty: {item.quantity}L
@@ -2024,7 +2024,7 @@ export default function PartnerLanding() {
             {order?.isdailymilkuser === 2 ? (
               <View className="flex-row items-center bg-blue-100 px-2 py-1 rounded-full">
                 <Text className="text-sm text-gray-900">
-                  Daily Milk Demo
+                  Karava paal Demo
                 </Text>
               </View>
             ) : (
@@ -2168,7 +2168,7 @@ export default function PartnerLanding() {
                     );
                   })}
 
-                  {/* Render daily milk items */}
+                  {/* Render Karava paal items */}
                   {dailyMilkItems.map((item, index) => {
                     const itemTotal = calculateItemTotal(item);
                     return (
@@ -2183,7 +2183,7 @@ export default function PartnerLanding() {
                           />
                           <View className="flex-1">
                             <Text className="text-sm font-medium text-gray-900" numberOfLines={1}>
-                              Daily Milk
+                              Karava paal
                             </Text>
                             <Text className="text-xs text-gray-500">
                               Date: {item.date} • Qty: {item.quantity}L

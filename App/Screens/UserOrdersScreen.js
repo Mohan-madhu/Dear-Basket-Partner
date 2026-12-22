@@ -220,7 +220,7 @@ const MyOrdersScreen = () => {
   const getScreenTitle = () => {
 
    if (ordertype === 'fast') return 'Fast Delivery Orders';
-    if (ordertype === 'dailymilk') return 'Daily Milk Grocery Orders';
+    if (ordertype === 'dailymilk') return 'Karava paal Grocery Orders';
     if (ordertype === 'kitchen') return 'Kitchen Orders';
     if (isallorders) return 'All Orders';
 
@@ -530,8 +530,8 @@ const MyOrdersScreen = () => {
 
     if (ordertype === 'dailymilk') {
       return {
-        title: 'No Daily Milk Grocery Orders',
-        subtitle: 'No daily milk grocery orders found for the selected period.',
+        title: 'No Karava paal Grocery Orders',
+        subtitle: 'No Karava paal grocery orders found for the selected period.',
       };
     }
 

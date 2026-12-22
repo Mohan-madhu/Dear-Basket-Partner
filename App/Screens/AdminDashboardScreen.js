@@ -65,7 +65,7 @@
 
 //   const milkManagementCards = [
 //     { id: 5, title: "Milk Approval", gradient: gradientPairs[4], screen: "DailyMilkRegistrationApprovalScreen", icon: "check-decagram" },
-//     { id: 6, title: "Manage Daily Milk Users", gradient: gradientPairs[5], screen: "ManageDailyMilkRegistrationScreen", icon: "clipboard-text" },
+//     { id: 6, title: "Manage Karava paal Users", gradient: gradientPairs[5], screen: "ManageDailyMilkRegistrationScreen", icon: "clipboard-text" },
 //     { id: 7, title: "View Milk Users", gradient: gradientPairs[6], screen: "ViewDailyMilkRegisteredUsersScreen", icon: "account-multiple" },
 //     { id: 8, title: "Manage Products", gradient: gradientPairs[7], screen: "Main", icon: "bottle-tonic" },
 //     // { id: 14, title: "Check the Product Create UI", gradient: gradientPairs[13], screen: "Prod", icon: "bottle-tonic" },
@@ -74,7 +74,7 @@
 
 //   const deliveryOrdersCards = [
 //     { id: 10, title: "Fast Delivery Orders", gradient: gradientPairs[9], screen: "MyOrdersScreen_FAST", icon: "truck-fast" },
-//     { id: 11, title: "Daily Milk Orders", gradient: gradientPairs[10], screen: "MyOrdersScreen_DAILYMILK", icon: "clipboard-list" },
+//     { id: 11, title: "Karava paal Orders", gradient: gradientPairs[10], screen: "MyOrdersScreen_DAILYMILK", icon: "clipboard-list" },
 //     { id: 13, title: "All Orders", gradient: gradientPairs[12], screen: "MyOrdersScreen", icon: "truck-check-outline" },
 //     { id: 12, title: "Order Analytics", gradient: gradientPairs[11], screen: "OrderAnalyticsScreen", icon: "chart-bar" },
 //   ];
@@ -359,7 +359,7 @@ const Header = () => (
 
   const milkManagementCards = [
     { id: 5, title: 'Milk Approval', gradient: gradientPairs[4], screen: 'DailyMilkRegistrationApprovalScreen', icon: 'check-decagram' },
-    { id: 6, title: 'Manage Daily Milk Users', gradient: gradientPairs[5], screen: 'ManageDailyMilkRegistrationScreen', icon: 'clipboard-text' },
+    { id: 6, title: 'Manage Karava paal Users', gradient: gradientPairs[5], screen: 'ManageDailyMilkRegistrationScreen', icon: 'clipboard-text' },
     { id: 7, title: 'View Milk Users', gradient: gradientPairs[6], screen: 'ViewDailyMilkRegisteredUsersScreen', icon: 'account-multiple' },
     { id: 8, title: 'Manage Products', gradient: gradientPairs[7], screen: 'Main', icon: 'bottle-tonic' },
     { id: 9, title: 'Product Offers', gradient: gradientPairs[8], screen: 'OfferViewScreen', icon: 'tag' },
@@ -367,7 +367,7 @@ const Header = () => (
 
   const deliveryOrdersCards = [
     { id: 10, title: 'Fast Delivery Orders', gradient: gradientPairs[9], screen: 'MyOrdersScreen_FAST', icon: 'truck-fast' },
-    { id: 11, title: 'Daily Milk Grocery Orders', gradient: gradientPairs[10], screen: 'MyOrdersScreen_DAILYMILK', icon: 'clipboard-list' },
+    { id: 11, title: 'Karava paal Grocery Orders', gradient: gradientPairs[10], screen: 'MyOrdersScreen_DAILYMILK', icon: 'clipboard-list' },
     { id: 13, title: 'All Orders', gradient: gradientPairs[12], screen: 'MyOrdersScreen', icon: 'truck-check-outline' },
     { id: 12, title: 'Order Analytics', gradient: gradientPairs[11], screen: 'OrderAnalyticsScreen', icon: 'chart-bar' },
   ];

@@ -20,6 +20,7 @@ import { API } from '../../App_Utils/Services/APIService';
 import { cancelDeliveryOrder } from '../../App_Utils/Services/OrderCancellationService';
 import Storage from '../../App_Utils/Services/StorageService';
 import { getDailyMilkCancellationReason, isDailyMilkCancelled, isDailyMilkOrderCancelled } from '../../App_Utils/Utils/dailyMilkCancellation';
+import { getBottleLabel } from '../../App_Utils/Utils/dailyMilkBottles';
 import { formatCustomerOrderId } from '../../App_Utils/Utils/orderDisplayId';
 
 const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCreated }) => {
@@ -340,7 +341,7 @@ const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCr
 
         return normalizeOrderItem({
           id: row?.id || row?.transid || `${order?.productorderid || 'milk'}-${idx}`,
-          productname: row?.productname || row?.milkname || 'Daily Milk',
+          productname: row?.productname || row?.milkname || 'Karava paal',
           variantname: row?.date
             ? `Date: ${new Date(row.date).toLocaleDateString('en-IN')}`
             : (row?.variantname || 'Milk Order'),
@@ -738,19 +739,19 @@ const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCr
   };
 
   const TYPE_STYLES = {
-    'Demo Daily Milk': {
+    'Demo Karava paal': {
       bgColor: '#fffbeb',
       textColor: '#b45309',
       borderColor: '#fde68a',
       icon: 'cow',
       label: 'Demo Milk',
     },
-    'Daily Milk Grocery': {
+    'Karava paal Grocery': {
       bgColor: '#ecfdf5',
       textColor: '#047857',
       borderColor: '#6ee7b7',
       icon: 'cup',
-      label: 'Daily Milk Grocery',
+      label: 'Karava paal Grocery',
     },
     'Fast Grocery Delivery': {
       bgColor: '#eff6ff',
@@ -1266,7 +1267,7 @@ const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCr
                     fontWeight: '700',
                   }}
                 >
-                  {order?.isdailymilkuser === 2 ? 'Demo Daily Milk' : style.label}
+                  {order?.isdailymilkuser === 2 ? 'Demo Karava paal' : style.label}
                 </Text>
               </View>
 
@@ -1466,6 +1467,13 @@ const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCr
                               <View className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full mb-1">
                                 <Text className="text-[10px] font-semibold text-emerald-700">
                                   Final {finalQtyWithPregnancy}L
+                                </Text>
+                              </View>
+                            ) : null}
+                            {!milkBreakdown.isCancelled && finalQtyWithPregnancy > 0 ? (
+                              <View className="bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full mb-1">
+                                <Text className="text-[10px] font-semibold text-blue-700">
+                                  Bottles: {getBottleLabel(finalQtyWithPregnancy)}
                                 </Text>
                               </View>
                             ) : null}

@@ -29,7 +29,7 @@ const log = createLogger("PartnerLanding");
 
 // Enhanced type styles with better visual hierarchy
 const TYPE_STYLES = {
-  'Demo Daily Milk': {
+  'Demo Karava paal': {
     bg: 'bg-amber-50',
     text: 'text-amber-700',
     border: 'border-amber-200',
@@ -38,7 +38,7 @@ const TYPE_STYLES = {
     borderColor: '#fde68a',
     icon: 'cow'
   },
-  'Daily Milk': {
+  'Karava paal': {
     bg: 'bg-blue-50',
     text: 'text-blue-700',
     border: 'border-blue-200',
@@ -129,7 +129,7 @@ export default function PartnerLanding() {
   const { setLoading: setGlobalLoading } = useLoading();
 
   const allFilterOptions = useMemo(
-    () => ['Daily Milk', 'Fast Grocery Delivery', 'Food Delivery', 'Demo Daily Milk'],
+    () => ['Karava paal', 'Fast Grocery Delivery', 'Food Delivery', 'Demo Karava paal'],
     []
   );
 
@@ -912,7 +912,7 @@ export default function PartnerLanding() {
             {order?.isdailymilkuser === 2 ? (
               <View className="flex-row items-center bg-blue-100 px-2 py-1 rounded-full">
                 <Text className="text-sm text-gray-900">
-                  Daily Milk Demo
+                  Karava paal Demo
                 </Text>
               </View>
             ) : (

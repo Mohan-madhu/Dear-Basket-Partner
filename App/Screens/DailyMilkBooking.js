@@ -83,7 +83,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
 
   const getDailyMilkProducts = async () => {
     if (USER) {
-      setLoading(true, "Loading Daily Milk Products");
+      setLoading(true, "Loading Karava paal Products");
 
       try {
         //console.log("DailyMilkProducts");

@@ -687,7 +687,7 @@ const DailyMilkActiveBookings = () => {
                     >
                         <Icon name="chart-box-outline" size={16} color="#059669" />
                         <Text className="text-xs font-bold text-emerald-700 ml-1.5" numberOfLines={2}>
-                            Daily Milk Dashboard
+                            Karava paal Dashboard
                         </Text>
                     </TouchableOpacity>
                 </View>

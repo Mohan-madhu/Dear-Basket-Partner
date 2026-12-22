@@ -3,6 +3,7 @@ import { View, Text, ScrollView } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { getDailyMilkCancellationReason, isDailyMilkCancelled } from "../../App_Utils/Utils/dailyMilkCancellation";
+import { getBottleCounts, getBottleLabel } from "../../App_Utils/Utils/dailyMilkBottles";
 
 const MilkStatusTable = ({ data }) => {
   const calculateExtraAmount = (item) => {
@@ -32,10 +33,19 @@ const MilkStatusTable = ({ data }) => {
 
   const remainingAmount = metrics?.totalAmount - metrics?.receivedAmount;
   const remainingLitres = metrics?.totalLitres - metrics?.receivedLitres;
+  const bottleMetrics = (Array.isArray(data) ? data : []).reduce((acc, item) => {
+    if (isDailyMilkCancelled(item?.cancelled)) return acc;
+    const counts = getBottleCounts(toNumber(item?.quantity) + toNumber(item?.extra));
+    return { full: acc.full + counts.full, half: acc.half + counts.half };
+  }, { full: 0, half: 0 });
 
   return (
     <View className="flex-1 p-4 bg-gray-50 rounded-xl">
-      <Text className="text-lg font-semibold mb-2">Daily Milk Status :</Text>
+      <Text className="text-lg font-semibold mb-2">Karava paal Status :</Text>
+      <View className="bg-blue-50 border border-blue-200 p-3 rounded-xl mb-3">
+        <Text className="text-blue-800 font-bold">Required bottles (non-cancelled)</Text>
+        <Text className="text-blue-700 text-sm mt-1">1L: {bottleMetrics.full} • ½L: {bottleMetrics.half} • Total: {bottleMetrics.full + bottleMetrics.half}</Text>
+      </View>
       {/* Metrics Cards */}
       <View className="flex-row flex-wrap justify-between mb-4">
         {/* Total Amount Card */}
@@ -135,10 +145,14 @@ const MilkStatusTable = ({ data }) => {
             {/* Liter Column */}
             <View className="flex-1 items-center justify-center">
               {item.cancelled ? (
-                <Text className="text-red-500">-</Text>
+                <View className="items-center">
+                  <Text className="text-red-500 font-semibold">Cancelled</Text>
+                  <Text className="text-red-400 text-[10px]">Excluded from totals</Text>
+                </View>
               ) : (
                 <>
-                  <Text className="text-center">{item.quantity}</Text>
+                   <Text className="text-center">{item.quantity} L</Text>
+                   <Text className="text-blue-600 text-xs">{getBottleLabel(toNumber(item.quantity) + toNumber(item.extra))}</Text>
                   {item.extra && item.extra > 0 && (
                     <Text className="text-green-500 text-sm">
                       +{item.extra}

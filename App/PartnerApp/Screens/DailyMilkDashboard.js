@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import { isDailyMilkCancelled } from "../../../App_Utils/Utils/dailyMilkCancellation";
+import { getBottleCounts, getBottleLabel } from "../../../App_Utils/Utils/dailyMilkBottles";
 import { useLoading } from "../../../App_Utils/Contexts/LoadingContext";
 import { API } from "../../../App_Utils/Services/APIService";
 import Storage from "../../../App_Utils/Services/StorageService";
@@ -144,7 +145,7 @@ const getStatusMetaByType = (entryType) => {
     };
   }
   return {
-    text: "Daily Milk",
+    text: "Karava paal",
     wrap: "bg-emerald-50 border-emerald-100",
     textColor: "text-emerald-700",
   };
@@ -267,7 +268,13 @@ const DashboardSummary = ({ data, entryFilter, rangeLabel, fromDate, toDate }) =
       .filter((entry) => entryFilter === "all" || entry.entryType === entryFilter);
     const entriesByType = (entryType) => visibleEntries.filter((entry) => entry.entryType === entryType);
     const uniqueCount = (entries) => new Set(entries.map((x) => x.userid)).size;
-    const sumQty = (entries) => entries.reduce((sum, entry) => sum + toNumber(entry.displayQuantity), 0);
+      const sumQty = (entries) => entries.reduce((sum, entry) => sum + toNumber(entry.displayQuantity), 0);
+      const bottleTotals = visibleEntries
+        .filter((entry) => entry.entryType !== "cancelled")
+        .reduce((acc, entry) => {
+          const bottles = getBottleCounts(entry.displayQuantity);
+          return { full: acc.full + bottles.full, half: acc.half + bottles.half };
+        }, { full: 0, half: 0 });
 
     const dailyEntries = entriesByType("daily");
     const extraEntries = entriesByType("extra");
@@ -283,7 +290,9 @@ const DashboardSummary = ({ data, entryFilter, rangeLabel, fromDate, toDate }) =
       extraMilkLitres: sumQty(extraEntries),
       pregnancyMilkLitres: sumQty(pregnancyEntries),
       cancelledLitres: sumQty(cancelledEntries),
-      totalFinalLitres: sumQty(visibleEntries),
+      totalFinalLitres: sumQty(visibleEntries.filter((entry) => entry.entryType !== "cancelled")),
+      fullBottles: bottleTotals.full,
+      halfBottles: bottleTotals.half,
     };
   }, [data, entryFilter]);
 
@@ -292,7 +301,7 @@ const DashboardSummary = ({ data, entryFilter, rangeLabel, fromDate, toDate }) =
       <View className="bg-white border border-gray-200 rounded-3xl p-4">
         <View className="flex-row items-center justify-between mb-3">
           <View className="flex-1 pr-2">
-            <Text className="text-base font-bold text-gray-900">Daily Milk Dashboard</Text>
+            <Text className="text-base font-bold text-gray-900">Karava paal Dashboard</Text>
             <Text className="text-xs text-gray-500 mt-1">{rangeLabel}: {fromDate} to {toDate}</Text>
           </View>
           <View className="bg-blue-50 px-3 py-2 rounded-2xl border border-blue-100">
@@ -317,6 +326,10 @@ const DashboardSummary = ({ data, entryFilter, rangeLabel, fromDate, toDate }) =
           <View className="flex-1">
             <CompactStatCard title="Cancelled" value={summary.cancelledUsers} subValue={litresText(summary.cancelledLitres)} icon="cancel" tint="#ef4444" />
           </View>
+        </View>
+        <View className="mt-2 bg-blue-50 border border-blue-100 rounded-xl px-3 py-2">
+          <Text className="text-[11px] text-blue-700 font-semibold">Required bottles (cancelled excluded)</Text>
+          <Text className="text-sm text-blue-900 font-bold mt-1">1L: {summary.fullBottles} • ½L: {summary.halfBottles} • Total: {summary.fullBottles + summary.halfBottles}</Text>
         </View>
       </View>
     </View>
@@ -352,6 +365,11 @@ const DailyEntryCard = ({ entry, showMeta = true }) => {
           </Text>
         </Text>
       </View>
+      {entry.entryType === "cancelled" ? (
+        <Text className="text-[10px] text-red-600 mt-1">Cancelled • excluded from bottle totals</Text>
+      ) : (
+        <Text className="text-[10px] text-blue-700 mt-1">Bottles: {getBottleLabel(entry.displayQuantity)}</Text>
+      )}
     </View>
   );
 };
@@ -589,7 +607,7 @@ const DailyMilkDashboard = () => {
                 <Icon name="analytics" size={22} color="#2563eb" />
               </View>
               <View className="ml-3 flex-1">
-                <Text className="text-lg font-bold text-gray-900">Daily Milk Dashboard</Text>
+                <Text className="text-lg font-bold text-gray-900">Karava paal Dashboard</Text>
                 <Text className="text-xs text-gray-500 mt-1">{schedule ? "Assigned milk schedule • Pregnancy data unavailable" : "Partner overview by date and entry type"}</Text>
               </View>
             </View>

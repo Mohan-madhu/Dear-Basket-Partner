@@ -322,7 +322,7 @@ const DailyMilkRegistrationScreen = () => {
               }}
             >
               <Text className="text-3xl text-center font-bold text-gray-800">
-                Daily Milk Registration
+                Karava paal Registration
               </Text>
             </Animated.View>
 
