@@ -65,6 +65,7 @@ const TimeslotsScreen = ({ navigation }) => {
   const [fromTime, setFromTime] = useState(null);
   const [toTime, setToTime] = useState(null);
   const [iosPickerField, setIosPickerField] = useState(null);
+  const [slotError, setSlotError] = useState("");
   const loginAlertShown = useRef(false);
 
   const requireLoginAgain = useCallback(() => {
@@ -116,6 +117,7 @@ const TimeslotsScreen = ({ navigation }) => {
   }, [timeslots]);
 
   const openAddSlot = (meal) => {
+    setSlotError("");
     setSelectedMealType(meal);
     setFromTime(null);
     setToTime(null);
@@ -178,6 +180,7 @@ const TimeslotsScreen = ({ navigation }) => {
     }
 
     setLoading(true, "Adding timeslot...");
+    setSlotError("");
     try {
       await DearKitchenAPI.POST("timeslots", {
         kitchenid: kitchenId,
@@ -189,6 +192,7 @@ const TimeslotsScreen = ({ navigation }) => {
       closeAddSlot();
       loadData();
     } catch (error) {
+      setSlotError(error?.message || "Failed to add timeslot");
       Alert.alert("Error", error?.message || "Failed to add timeslot");
     } finally {
       setLoading(false);
@@ -223,7 +227,27 @@ const TimeslotsScreen = ({ navigation }) => {
     ]);
   };
 
-  const renderTimeField = (label, value, field) => (
+  const updateWebTime = (field, text) => {
+    const match = /^(\d{2}):(\d{2})$/.exec(text);
+    const next = match ? atTime(Number(match[1]), Number(match[2])) : null;
+    if (field === "from") setFromTime(next);
+    else setToTime(next);
+  };
+
+  const renderTimeField = (label, value, field) => Platform.OS === "web" ? (
+    <View className="flex-1 bg-orange-50 border border-orange-100 rounded-2xl px-3 py-3">
+      <Text className="text-xs font-bold text-stone-500">{label}</Text>
+      {React.createElement("input", {
+        type: "time",
+        "aria-label": `${label} time`,
+        value: value ? toSlotValue(value) : "",
+        onChange: (event) => updateWebTime(field, event.currentTarget.value),
+        onInput: (event) => updateWebTime(field, event.currentTarget.value),
+        style: { width: "100%", marginTop: 6, fontSize: 18, background: "transparent", border: 0 },
+      })}
+      <Text className="mt-1 text-sm text-stone-700">{value ? formatTime12(value) : "Choose time"}</Text>
+    </View>
+  ) : (
     <TouchableOpacity
       onPress={() => pickTime(field)}
       className={`flex-1 bg-orange-50 border rounded-2xl px-3 py-3 ${iosPickerField === field ? "border-orange-500" : "border-orange-100"}`}
@@ -322,6 +346,7 @@ const TimeslotsScreen = ({ navigation }) => {
               />
             ) : null}
 
+            {!!slotError && <Text accessibilityRole="alert" className="mt-3 text-red-700">{slotError}</Text>}
             <View className="flex-row mt-5">
               <TouchableOpacity onPress={closeAddSlot} className="flex-1 bg-stone-100 py-4 rounded-2xl mr-2">
                 <Text className="text-stone-700 text-center font-bold">Cancel</Text>

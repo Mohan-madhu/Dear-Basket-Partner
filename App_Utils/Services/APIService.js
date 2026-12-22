@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
+import { appendUploadFile } from "../Utils/uploadFormFile";
 import { API_BASE_URL as BASE_URL } from "./apiConfig";
 
 const BASE_HEADERS = {
@@ -100,6 +102,7 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
 const FILE_UPLOAD_TIMEOUT_MS = 60000;
 
 const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_MS) => {
+  const method = String(options?.method || "GET").toUpperCase();
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   // Copy options and headers for each request; callers may reuse their objects
   // and concurrent requests must not observe each other's mutations.
@@ -118,8 +121,13 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
 
   try {
     // Promise.race also enforces the timeout on platforms without AbortController.
-    const response = await Promise.race([fetch(url, requestOptions), timeoutPromise]);
-    const raw = await response.text();
+    const { response, raw } = await Promise.race([
+      (async () => {
+        const response = await fetch(url, requestOptions);
+        return { response, raw: await response.text() };
+      })(),
+      timeoutPromise,
+    ]);
     const contentType = response.headers?.get?.("content-type") || "";
     let data = null;
     const trimmedRaw = raw.trim();
@@ -152,7 +160,7 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
     return data;
   } catch (error) {
     if (error?.name === "AbortError" || error?.message?.startsWith("Request timed out")) {
-      throw new Error(`Request timed out after ${timeout / 1000}s`);
+      error = new Error(`Request timed out after ${timeout / 1000}s`);
     }
     const mutationUncertain = method !== "GET" && isRecoverableTransportError(error);
     const safeError = new Error(
@@ -161,6 +169,7 @@ const fetchWithTimeout = async (url, options, timeout = DEFAULT_REQUEST_TIMEOUT_
         : getUserFacingErrorMessage(error)
     );
     safeError.status = error?.status;
+    safeError.mutationUncertain = mutationUncertain;
     safeError.recoverable = isRecoverableTransportError(error);
     throw safeError;
   } finally {
@@ -187,11 +196,14 @@ const apiRequest = async (endpoint, method = "GET", body = null) => {
         lastError = error;
         if (attempt >= attempts - 1 || !isRecoverableTransportError(error)) break;
         await wait(RETRY_DELAYS_MS[attempt] || RETRY_DELAYS_MS[RETRY_DELAYS_MS.length - 1]);
+        const headers = await buildHeaders();
+        if (headers.Authorization !== options.headers.Authorization) throw error;
       }
     }
     throw lastError;
 
   } catch (error) {
+    const mutationUncertain = Boolean(error?.mutationUncertain);
     const safeError = new Error(getUserFacingErrorMessage(error));
     Object.assign(safeError, {
       status: error?.status,
@@ -210,11 +222,7 @@ const uploadFile = async (endpoint, file, extraData = {}) => {
     formData.append(key, extraData[key]);
   });
   // Append file
-  formData.append("file", {
-    uri: file.uri,
-    name: file.name,
-    type: file.type,
-  });
+  await appendUploadFile(formData, file, Platform.OS);
 
   // Append additional data (e.g., folder path)
 
