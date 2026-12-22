@@ -1710,7 +1710,13 @@ export default function PartnerLanding() {
         }
       } catch (error) {
         log("Error delivering milk:", error);
-        Alert.alert("Error", "Failed to mark milk as delivered");
+        if (error?.mutationUncertain || error?.status === 409) {
+          setShowMilkDeliveryModal(false);
+          Alert.alert("Check delivery status", "Refresh orders and confirm the delivery before trying again.");
+          await onOrderUpdate?.();
+        } else {
+          Alert.alert("Error", "Failed to mark milk as delivered");
+        }
       } finally {
         setGlobalLoading(false);
         statusUpdateLock.current = false;

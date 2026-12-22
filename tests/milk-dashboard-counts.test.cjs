@@ -6,8 +6,15 @@ const source=fs.readFileSync(path.join(root,admin?'App/Screens/DailyMilk_Dashboa
 const helpers=source.slice(source.indexOf('const formatDate ='),source.indexOf(admin?'/* ----------------------------- FILTERS':'const DATE_FILTERS ='));
 const pos=source.indexOf('const summary = useMemo(() => {',source.indexOf('const DashboardSummary ='));
 const summaryBody=source.slice(pos+'const summary = useMemo(() => {'.length,source.indexOf('}, [data, entryFilter]);',pos));
-const summary=Function(...Object.keys(math),'isDailyMilkCancelled',helpers+';return (data,entryFilter)=>{'+summaryBody+'};')(...Object.values(math),()=>false);
+const {getBottleCounts}=require('../App_Utils/Utils/dailyMilkBottles');
+const summary=Function(...Object.keys(math),'isDailyMilkCancelled','getBottleCounts',helpers+';return (data,entryFilter)=>{'+summaryBody+'};')(...Object.values(math),()=>false,getBottleCounts);
 const base={userid:'one',productid:'milk',quantity:1,regular_quantity:1,extra_quantity:0.5,pregnancy_quantity:0.25,cancelled:0,amount:50,milkdeliverytype:'Evening'};
+test('bottle breakdown excludes cancelled deliveries',()=>{
+  const row={...base,pregnancy_quantity:0};
+  const totals=summary([row,{...row,userid:'cancelled',cancelled:1,cancelled_quantity:1.5}],'all');
+  assert.equal(totals.fullBottles,1);
+  assert.equal(totals.halfBottles,1);
+});
 test('header and detail litres reconcile for adjusted, extra, free and cancelled rows in every filter',()=>{
   const rows=[base,{...base,userid:'two',adjustedquantity:0.5},
     {...base,userid:'three',cancelled:1,cancelled_quantity:1.75,total_quantity:0},
