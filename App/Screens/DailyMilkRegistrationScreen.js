@@ -101,6 +101,8 @@ const DailyMilkRegistrationScreen = () => {
   const [familymembers, setFamilyMembers] = useState("");
   const [upd, setupd] = useState(0);
 
+  const minimumOrderTerms = "Daily Milk is available only for a minimum order of 500 ml (0.5 litre) per day.";
+
   /* ── animations ── */
   const headerAnim = useSlideFade(0);
   const personalAnim = useSlideFade(150);
@@ -327,14 +329,23 @@ const DailyMilkRegistrationScreen = () => {
             </Animated.View>
 
             {/* Personal Details */}
-            <Animated.View
-              className="px-6 mt-10"
+             <Animated.View
+               className="px-6 mt-10"
               style={{
                 opacity: personalAnim.fade,
                 transform: [{ translateY: personalAnim.slide }],
               }}
-            >
-              <Text className="text-xl underline text-center font-bold text-red-500 mb-6">
+             >
+               <View className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                 <Text className="text-base font-bold text-amber-900">
+                   Daily Milk terms and conditions
+                 </Text>
+                 <Text className="mt-2 text-sm leading-5 text-amber-900">
+                   {minimumOrderTerms} You can select the quantity and delivery slot after your registration is approved.
+                 </Text>
+               </View>
+
+               <Text className="text-xl underline text-center font-bold text-red-500 mb-6">
                 Personal Details
               </Text>
 

@@ -46,6 +46,9 @@ const getDaysInMonth = (monthValue, yearValue) => {
   return Array.from({ length: numDays }, (_, i) => i + 1);
 };
 
+const MINIMUM_DAILY_MILK_LITRES = 0.5;
+const MINIMUM_DAILY_MILK_LABEL = "500 ml (0.5 litre)";
+
 const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegistered }) => {
   const { setLoading } = useLoading();
   const [products, setProducts] = useState([]);
@@ -123,10 +126,10 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
   const handleSubmit = async () => {
     try {
       const totalQty = Object.values(quantities).reduce((sum, q) => sum + q, 0);
-      if (totalQty <= 0) {
+      if (totalQty < MINIMUM_DAILY_MILK_LITRES) {
         Alert.alert(
           "Validation Error",
-          "Please select at least one item quantity."
+          `Daily Milk requires a minimum order of ${MINIMUM_DAILY_MILK_LABEL} per day. Please increase your quantity.`
         );
         return;
       }
@@ -327,6 +330,15 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
 
   return (
     <View className="flex-1  px-4 py-5 pt-10">
+      <View className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <Text className="text-base font-bold text-amber-900">
+          Daily Milk terms and conditions
+        </Text>
+        <Text className="mt-1 text-sm leading-5 text-amber-900">
+          Daily Milk is available only when the total daily order is at least {MINIMUM_DAILY_MILK_LABEL}.
+        </Text>
+      </View>
+
       {products.length === 1 ? (
         // Case: Only one product – center it
         <View className="items-center justify-center h-[220px] mb-4">
@@ -445,6 +457,9 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
       )}
 
       {/* Morning / Evening Slot Toggle */}
+      <Text className="mb-2 text-center text-sm font-semibold text-gray-700">
+        Selected daily quantity: {Object.values(quantities).reduce((sum, q) => sum + q, 0).toFixed(2)} litre(s) — minimum {MINIMUM_DAILY_MILK_LABEL}
+      </Text>
       <View className="flex-row justify-center my-5">
         {["Morning", "Evening"].map((slot) => (
           <TouchableOpacity
