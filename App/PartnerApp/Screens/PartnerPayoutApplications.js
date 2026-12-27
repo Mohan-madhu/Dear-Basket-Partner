@@ -783,32 +783,42 @@ export default function PartnerPayoutApplications({
             </View>
 
             {payoutType === 'GPay' ? (
-              <TextInput
-                value={gpayNumber}
-                onChangeText={setGpayNumber}
-                placeholder="GPay Number"
-                keyboardType="phone-pad"
-                className="border border-gray-300 rounded-xl px-3 py-2 text-gray-900"
-              />
+              <View>
+                <Text className="text-xs font-semibold text-gray-600 mb-1">GPay mobile number</Text>
+                <TextInput
+                  value={gpayNumber}
+                  onChangeText={setGpayNumber}
+                  placeholder="Enter your GPay mobile number"
+                  placeholderTextColor="#6b7280"
+                  keyboardType="phone-pad"
+                  className="border border-gray-300 rounded-xl px-3 py-2 text-gray-900"
+                />
+              </View>
             ) : (
               <>
+                <Text className="text-xs font-semibold text-gray-600 mb-1">Bank name</Text>
                 <TextInput
                   value={bankName}
                   onChangeText={setBankName}
-                  placeholder="Bank Name"
+                  placeholder="Enter your bank name"
+                  placeholderTextColor="#6b7280"
                   className="border border-gray-300 rounded-xl px-3 py-2 text-gray-900 mb-2"
                 />
+                <Text className="text-xs font-semibold text-gray-600 mb-1">Account number</Text>
                 <TextInput
                   value={accountNumber}
                   onChangeText={setAccountNumber}
-                  placeholder="Account Number"
+                  placeholder="Enter your bank account number"
+                  placeholderTextColor="#6b7280"
                   keyboardType="number-pad"
                   className="border border-gray-300 rounded-xl px-3 py-2 text-gray-900 mb-2"
                 />
+                <Text className="text-xs font-semibold text-gray-600 mb-1">IFSC code</Text>
                 <TextInput
                   value={ifsc}
                   onChangeText={setIfsc}
-                  placeholder="IFSC Code"
+                  placeholder="Enter your bank IFSC code"
+                  placeholderTextColor="#6b7280"
                   autoCapitalize="characters"
                   className="border border-gray-300 rounded-xl px-3 py-2 text-gray-900"
                 />

@@ -2,7 +2,7 @@
 // build environment, not in source control. They are URLs only; never put
 // credentials or tokens in EXPO_PUBLIC_* variables.
 const DEFAULT_API_BASE_URL =
-  "https://git-pipeline.metatronhost.in/node/API/DEARBASKET";
+  "https://api.hextorq.tech/dear-basket/API/DEARBASKET";
 const LOCAL_API_BASE_URL =
   process.env.EXPO_PUBLIC_LOCAL_API_BASE_URL ||
   "http://localhost:15000/API/DEARBASKET";
