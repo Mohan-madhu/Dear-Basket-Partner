@@ -24,7 +24,11 @@ if (ready) {
     android.buildTypes.release.signingConfig = upload
 } else {
     android.buildTypes.release.signingConfig = null
-    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
-        doFirst { throw new GradleException("Missing DEARBASKET_PARTNER_SIGNING_PROPERTIES or partner.properties in Gradle user home/dearbasket-signing") }
+    if (System.getenv("DEARBASKET_ALLOW_UNSIGNED_RELEASE") != "true") {
+        tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+            doFirst { throw new GradleException("Missing DEARBASKET_PARTNER_SIGNING_PROPERTIES or partner.properties in Gradle user home/dearbasket-signing") }
+        }
+    } else {
+        logger.lifecycle("Building an unsigned Dear Basket release APK. Sign it before distribution.")
     }
 }
