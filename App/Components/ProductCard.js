@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect, useState } from "react";
 import {
@@ -128,8 +129,8 @@ const ProductCard = ({ product, setrefresh }) => {
   const getImageURI = (imagePath) => {
     if (!imagePath) return null;
     if (imagePath.startsWith("file://")) return imagePath;
-    if (imagePath.startsWith("http")) return imagePath;
-    return "https://git-pipeline.metatronhost.in/node/" + imagePath.replace(/^\/+/, "").replace("~/", "");
+
+    return resolvePartnerImage(imagePath);
   };
 
   const getDisplayImage = () => {

@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 import React, { useEffect, useState, useMemo } from "react";
 import {
   View,
@@ -95,10 +96,7 @@ const ViewPartnerUserMappingScreen = () => {
       );
     }
 
-    const profileurl =
-      profile.startsWith("~/") || profile.startsWith("/")
-        ? "https://git-pipeline.metatronhost.in/node" + profile.slice(1)
-        : profile;
+    const profileurl = resolvePartnerImage(profile);
 
     return (
       <Image

@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 // CreateProduct.js
 import React, { useState } from "react";
 import {
@@ -69,8 +70,8 @@ export default function NewProduct() {
   const getImageURI = () => {
     if (!imageUri) return null;
     if (imageUri.startsWith("file://")) return imageUri;
-    if (imageUri.startsWith("http")) return imageUri;
-    return "https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2);
+
+    return resolvePartnerImage(imageUri);
   };
 
   async function handleCreate() {

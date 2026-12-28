@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 // ==========================
 // Imports
 // ==========================
@@ -74,8 +75,8 @@ function MenuCard({
   const nav = useNavigation();
   const [loaded, setLoaded] = useState(false);
   const imagePath =
-    item?.image && typeof item.image === "string" ? item.image.slice(2) : "";
-  var uri = { uri: "https://git-pipeline.metatronhost.in/node/" + imagePath };
+    item?.image && typeof item.image === "string" ? item.image : "";
+  var uri = { uri: resolvePartnerImage(imagePath) };
   if (item.name == "Add New Category" && ROLE == "ADMIN") {
     uri = item.image;
   }
@@ -573,8 +574,8 @@ export default function MenuViewComponent({ MENU, loading }) {
   const getProfileUri = () => {
     if (!imageUri) return null;
     if (imageUri.startsWith("file://")) return imageUri;
-    if (imageUri.startsWith("http")) return imageUri;
-    return "https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2);
+
+    return resolvePartnerImage(imageUri);
   };
   // ==========================
   // Render

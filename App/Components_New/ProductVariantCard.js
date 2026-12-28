@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Alert } from 'react-native';
 import { Image } from "expo-image";
@@ -85,7 +86,7 @@ const ProductVariantCard = ({ variant, isActive, handleEditVariant }) => {
       <View className="relative mb-3">
         <Image
           cachePolicy="memory-disk"
-          source={{ uri: "https://git-pipeline.metatronhost.in/node/" + variant.images[0]?.slice(2) }}
+          source={{ uri: resolvePartnerImage(variant.images[0]) }}
           style={{
             width: "100%",
             height: 128,

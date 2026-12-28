@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 // ProductDetail.js
 import React, { useEffect, useState } from "react";
 import {
@@ -199,8 +200,8 @@ export default function ProductDetail({
   const getImageURI = () => {
     if (!imageUri) return null;
     if (imageUri.startsWith("file://")) return imageUri;
-    if (imageUri.startsWith("http")) return imageUri;
-    return "https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2);
+
+    return resolvePartnerImage(imageUri);
   };
 
   const Get = async (id) => {
@@ -299,8 +300,8 @@ export default function ProductDetail({
     const getRelatedImageURI = () => {
       if (!relatedImageUri) return null;
       if (relatedImageUri.startsWith("file://")) return relatedImageUri;
-      if (relatedImageUri.startsWith("http")) return relatedImageUri;
-      return "https://git-pipeline.metatronhost.in/node/" + relatedImageUri.replace(/^\/+/, "").slice(2);
+
+      return resolvePartnerImage(relatedImageUri);
     };
 
     const relatedMrp = calcMrp(item.price, item.discount);

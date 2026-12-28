@@ -1,3 +1,6 @@
+import { firstMilkDate } from '../../App_Utils/Utils/dailyMilkFirstDate';
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
+import { getProductMinimumQuantity } from '../../App_Utils/Utils/milkMinimum';
 // DailyMilkBookingScreen.js
 
 import React, { useState, useEffect } from "react";
@@ -65,9 +68,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
   const [isDatePickerVisible, setDatePickerVisible] = useState(false);
   const [USER, setUSER] = useState(null);
 
-  // Daily milk needs processing time. Keep these as valid YYYY-MM-DD values
-  // from the first render so the calendar never receives an empty bound.
-  const minDate = formatDate(addDays(new Date(), 3));
+  const minDate = firstMilkDate();
   const maxDate = formatDate(addDays(new Date(), 29));
 
   const getRole = async () => {
@@ -118,7 +119,9 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
 
       if (!product) return prev;
 
-      const newQty = Math.max(0, current + increment);
+      const minimum = getProductMinimumQuantity(product);
+      const next = current + Number(increment);
+      const newQty = increment < 0 && current <= minimum ? 0 : Math.max(minimum, next);
       return { ...prev, [productId]: parseFloat(newQty.toFixed(2)) };
     });
   };
@@ -133,6 +136,12 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
         );
         return;
       }
+      const tooSmall = products.find(p => quantities[p.transid] > 0 &&
+        quantities[p.transid] < getProductMinimumQuantity(p));
+      if (tooSmall) {
+        Alert.alert("Validation Error", "Minimum for " + tooSmall.name + " is " + getProductMinimumQuantity(tooSmall) + " L.");
+        return;
+      }
       if (!timeSlot) {
         Alert.alert("Validation Error", "Please choose Morning or Evening.");
         return;
@@ -141,39 +150,12 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
         Alert.alert("Validation Error", "Please select a valid start date.");
         return;
       }
-      // const chosenDateNum = new Date(`${year}-${month}-${day}`).getTime();
-      // const todayNoon = new Date(
-      //   `${CURRENT_YEAR_STR}-${CURRENT_MONTH_STR}-${CURRENT_DAY_STR}T00:00:00`
-      // ).getTime();
-
-      // console.log(todayNoon);
-      // console.log(chosenDateNum);
-      // if (chosenDateNum <= todayNoon) {
-      //   Alert.alert("Validation Error", "Start date cannot be in the past.");
-      //   return;
-      // }
-
-      const chosenDateNum = new Date(`${year}-${month}-${day}`).getTime();
-      const todayMidnight = new Date(
-        `${CURRENT_YEAR_STR}-${CURRENT_MONTH_STR}-${CURRENT_DAY_STR}T00:00:00`
-      ).getTime();
-
-      // Minimum allowed date: 3 days from today
-      const threeDaysFromToday = todayMidnight + (3 * 24 * 60 * 60 * 1000);
-
-      console.log("Today midnight:", todayMidnight);
-      console.log("Three days from today:", threeDaysFromToday);
-      console.log("Chosen date:", chosenDateNum);
-
-      // Check if chosen date is at least 3 days in the future
-      if (chosenDateNum < threeDaysFromToday) {
-        Alert.alert(
-          "Validation Error",
-          "Please select a date that is at least 3 days in the future."
-        );
+      // Recheck if the form was left open across the 7:30 PM IST cutoff.
+      const earliest = firstMilkDate();
+      if (!selectedDate || selectedDate < earliest) {
+        Alert.alert("Start date updated", "Choose " + earliest + " or later (7:30 PM IST cutoff).");
         return;
       }
-
 
       const USER = await Storage.getData("USER");
       const USERID = await Storage.getData("USERID");
@@ -181,7 +163,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
       const dateString = `${year}-${month}-${day}`;
       const startdate = new Date(dateString);
       const enddate = new Date(startdate);
-      enddate.setDate(startdate.getDate() + 29); // Calculate 30th day (29 days after start)
+      enddate.setUTCDate(startdate.getUTCDate() + 29); // Calculate 30th day (29 days after start)
       const BookingID = uuidv4();
 
       // Array to hold all promises from API calls
@@ -335,7 +317,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
           Daily Milk terms and conditions
         </Text>
         <Text className="mt-1 text-sm leading-5 text-amber-900">
-          Daily Milk is available only when the total daily order is at least {MINIMUM_DAILY_MILK_LABEL}.
+          Daily Milk is available only when each selected product is at least {MINIMUM_DAILY_MILK_LABEL}.
         </Text>
       </View>
 
@@ -346,8 +328,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
             <Image
               source={{
                 uri:
-                  "https://git-pipeline.metatronhost.in/node/" +
-                  products[0].image.slice(2),
+                  resolvePartnerImage(products[0].image),
               }}
               className="w-[100px] h-[100px] rounded"
               resizeMode="cover"
@@ -414,8 +395,7 @@ const DailyMilkBooking = ({ DailyMilkRegistrationID, setupd, CheckAlreadyRegiste
                 <Image
                   source={{
                     uri:
-                      "https://git-pipeline.metatronhost.in/node/" +
-                      products[0].image.slice(2),
+                      resolvePartnerImage(prod.image),
                   }}
                   className="w-[100px] h-[100px] rounded"
                   resizeMode="cover"

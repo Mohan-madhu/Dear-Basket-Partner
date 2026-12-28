@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 // Products_New_Screen.js
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -291,9 +292,9 @@ const Products_New_Screen = () => {
     console.log(productdata);
     if (!imageUri) return null;
     if (imageUri.startsWith("file://")) return imageUri;
-    if (imageUri.startsWith("http")) return imageUri;
-    //console.log("https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2));
-    return "https://git-pipeline.metatronhost.in/node/" + imageUri.replace(/^\/+/, "").slice(2);
+
+
+    return resolvePartnerImage(imageUri);
   };
 
 

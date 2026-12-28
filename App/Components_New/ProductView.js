@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, FlatList, Modal, Dimensions, Alert, StyleSheet, Button, Pressable } from 'react-native';
 import ProductVariantCard from './ProductVariantCard';
@@ -479,7 +480,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                             >
                                 <Image
                                     cachePolicy="memory-disk"
-                                    source={{ uri: "https://git-pipeline.metatronhost.in/node/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
+                                    source={{ uri: resolvePartnerImage(selectedVariant?.images[selectedImageIndex]) }}
 
                                     style={{ width: "100%", aspectRatio: 1 }}
                                     contentFit='contain'
@@ -531,7 +532,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                     <Image
                                         cachePolicy="memory-disk"
 
-                                        source={{ uri: "https://git-pipeline.metatronhost.in/node/" + img?.slice(2) }}
+                                        source={{ uri: resolvePartnerImage(img) }}
 
 
 
@@ -565,7 +566,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                         >
                                             <Image
                                                 cachePolicy="memory-disk"
-                                                source={{ uri: "https://git-pipeline.metatronhost.in/node/" + img?.slice(2) }}
+                                                source={{ uri: resolvePartnerImage(img) }}
                                                 style={{ width: "100%", height: "100%" }}
                                                 contentFit="cover"
                                             />
@@ -873,7 +874,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                             <Text className="text-white text-2xl">×</Text>
                         </TouchableOpacity>
                         <ZoomableImage
-                            source={{ uri: "https://git-pipeline.metatronhost.in/node/" + selectedVariant?.images[selectedImageIndex]?.slice(2) }}
+                            source={{ uri: resolvePartnerImage(selectedVariant?.images[selectedImageIndex]) }}
                             style={{ width: width - 40, height: width - 40 }}
                         />
                         <Text className="text-white mt-2">
@@ -923,7 +924,7 @@ const ProductView = ({ product, variants, selectedvariantid }) => {
                                     {imageUri ? (
                                         <Image
                                             cachePolicy="memory-disk"
-                                            source={{ uri: "https://git-pipeline.metatronhost.in/node/" + imageUri?.slice(2) }}
+                                            source={{ uri: resolvePartnerImage(imageUri) }}
 
 
                                             style={{

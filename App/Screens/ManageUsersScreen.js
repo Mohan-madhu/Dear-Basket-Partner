@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, Alert, ScrollView, RefreshControl } from "react-native";
 import { useLoading } from "../../App_Utils/Contexts/LoadingContext";
@@ -56,24 +57,7 @@ const UserList = ({ users, userType }) => {
     }
 
 
-    if (profile.startsWith("~/") || profile.startsWith("/")) {
-      var profileurl = "https://git-pipeline.metatronhost.in/node" + profile?.slice(1)
-      console.log(profileurl)
-      return (
-        // <View className="w-14 h-14 rounded-full bg-gray-100 items-center justify-center border border-gray-200">
-        //   <Icon name="image" size={28} color="#6b7280" />
-        // </View>
-
-
-        <Image
-          source={{ uri: profileurl }}
-          contentFit="cover"
-          className="m-10"
-          cachePolicy="memory-disk"  // ✅ Enables caching
-          style={{ width: 80, height: 80, borderRadius: 9999, borderWidth: 1, borderColor: '#e5e7eb', marginRight: 16 }}
-        />
-      );
-    }
+    const profileurl = resolvePartnerImage(profile);
 
 
     return (

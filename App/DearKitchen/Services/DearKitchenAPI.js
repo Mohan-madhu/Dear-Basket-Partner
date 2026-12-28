@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../../App_Utils/Services/apiConfig";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   API_BASE_URL as DEAR_BASKET_BASE_URL,
@@ -114,6 +115,6 @@ export const DearBasketPublicAPI = {
 export const getKitchenImageUrl = (imagePath) => {
  
   if (!imagePath || imagePath === "No Image Uploaded") return null;
-  if (/^https?:\/\//i.test(imagePath)) return imagePath;
-  return `https://git-pipeline.metatronhost.in/node/${String(imagePath).replace(/^\/+/, "").replace("~/", "")}`;
+
+  return resolvePartnerImage(imagePath);
 };

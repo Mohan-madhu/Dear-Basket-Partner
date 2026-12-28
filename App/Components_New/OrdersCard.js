@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -258,8 +259,8 @@ const OrderCard = ({ order, onOrderUpdate, enableReturnOrder = false, onReturnCr
   const getImageUri = (imagePath) => {
     if (!imagePath) return null;
     if (imagePath.startsWith('file://')) return imagePath;
-    if (imagePath.startsWith('http')) return imagePath;
-    return `https://git-pipeline.metatronhost.in/node/${imagePath.replace(/^\/+/, '').replace('~/', '')}`;
+
+    return resolvePartnerImage(imagePath);
   };
 
   const normalizeOrderItem = (item, index) => {

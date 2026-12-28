@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../../App_Utils/Services/apiConfig";
 import { canFulfill } from "../../../App_Utils/Utils/fulfillment";
 import React, { useCallback, useMemo, useState } from "react";
 import { Alert, ActivityIndicator, Linking, RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
@@ -96,8 +97,7 @@ const normalizeOrderItem = (item, index) => {
 
 const getImageUrl = (value) => {
   if (!value || typeof value !== "string") return null;
-  if (/^(https?:|file:)/i.test(value)) return value;
-  return `https://git-pipeline.metatronhost.in/node/${value.replace(/^\/+/, "").replace("~/", "")}`;
+  return resolvePartnerImage(value);
 };
 
 const KITCHEN_TIMELINE = [

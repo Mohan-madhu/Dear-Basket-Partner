@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../App_Utils/Services/apiConfig";
 import React from "react";
 import { View, Text, Pressable, ScrollView, Alert, TouchableOpacity } from "react-native";
 import { useDispatch } from "react-redux";
@@ -136,7 +137,7 @@ const AnimatedStars = ({ rating }) => {
                         {/* Product Image Container */}
                         <View className="relative justify-center mr-6">
                             <Image
-                                source={{ uri: item.imageurl.replace("~", "https://git-pipeline.metatronhost.in/node") }}
+                                source={{ uri: resolvePartnerImage(item.imageurl) }}
                                 style={{ width: 100, height: 100, borderRadius: 8 }}
                                 contentFit="fill"
                                 transition={300}

@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../../App_Utils/Services/apiConfig";
 // PartnerLanding.jsx
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -975,8 +976,8 @@ export default function QRUserOrders() {
         const getImageUri = (imagePath) => {
             if (!imagePath) return null;
             if (imagePath.startsWith("file://")) return imagePath;
-            if (imagePath.startsWith("http")) return imagePath;
-            return "https://git-pipeline.metatronhost.in/node/" + imagePath.replace(/^\/+/, "").replace("~/", "");
+
+            return resolvePartnerImage(imagePath);
         };
 
         const parseOrderData = () => {

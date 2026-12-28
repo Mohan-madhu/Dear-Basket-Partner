@@ -1,3 +1,4 @@
+import { resolvePartnerImage } from "../../../App_Utils/Services/apiConfig";
 // PartnerLanding.jsx
 import { isKitchenDeliveryVisible } from '../../../App_Utils/Utils/kitchenDeliveryVisibility';
 import { mergePartnerDeliveryOrders } from '../../../App_Utils/Utils/mergePartnerDeliveryOrders';
@@ -1767,15 +1768,12 @@ export default function PartnerLanding() {
       }
 
       if (imagePath.startsWith("file://")) return imagePath;
-      if (imagePath.startsWith("http")) return imagePath;
 
 
 
 
-      return (
-        "https://git-pipeline.metatronhost.in/node/" +
-        imagePath.replace(/^\/+/, "").replace("~/", "")
-      );
+
+      return resolvePartnerImage(imagePath);
     };
 
     const parseOrderData = () => {
